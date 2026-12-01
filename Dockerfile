@@ -27,7 +27,7 @@ ARG CURL_VERSION="=8.23.0-r0"
 # renovate: datasource=apk depName=gettext versioning=loose
 ARG GETTEXT_VERSION="=1.0-r0"
 # renovate: datasource=apk depName=libssl3 versioning=loose
-ARG LIBSSL3_VERSION="=3.5.9-r1"
+ARG LIBSSL3_VERSION="=3.5.9-r2"
 # renovate: datasource=apk depName=gnu-libiconv versioning=loose
 ARG GNU_LIBICONV_VERSION="=1.18-r0"
 
