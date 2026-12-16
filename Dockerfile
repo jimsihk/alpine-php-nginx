@@ -1,5 +1,5 @@
 ARG ARCH=
-FROM ${ARCH}alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM ${ARCH}alpine:3.25.1@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
 LABEL org.opencontainers.image.title="alpine-php-nginx" \
       org.opencontainers.image.description="Lightweight container with NGINX & PHP-FPM based on Alpine Linux." \
@@ -17,13 +17,13 @@ ARG PHP_PECL_APCU_VERSION="=5.1.28-r0"
 # renovate: datasource=apk depName=php84-pecl-memcached versioning=loose
 ARG PHP_PECL_MEMCACHED_VERSION="=3.4.0-r0"
 # renovate: datasource=apk depName=php84-pecl-redis versioning=loose
-ARG PHP_PECL_REDIS_VERSION="=6.3.0-r0"
+ARG PHP_PECL_REDIS_VERSION="=6.4.0_rc2-r0"
 # renovate: datasource=apk depName=nginx versioning=loose
 ARG NGINX_VERSION="=1.30.9-r0"
 # renovate: datasource=apk depName=runit versioning=loose
 ARG RUNIT_VERSION="=2.3.1-r0"
 # renovate: datasource=apk depName=curl versioning=loose
-ARG CURL_VERSION="=8.23.0-r0"
+ARG CURL_VERSION="=8.24.0-r0"
 # renovate: datasource=apk depName=gettext versioning=loose
 ARG GETTEXT_VERSION="=1.0-r0"
 # renovate: datasource=apk depName=libssl3 versioning=loose
