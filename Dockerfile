@@ -11,7 +11,7 @@ ARG PHP_V=83
 ENV PHP_RUNTIME=php${PHP_V}
 ENV PHP_FPM_RUNTIME=php-fpm${PHP_V}
 # renovate: datasource=apk depName=php83 versioning=loose
-ENV PHP_VERSION="=8.3.37-r0"
+ENV PHP_VERSION="=8.3.38-r0"
 # renovate: datasource=apk depName=php83-pecl-apcu versioning=loose
 ARG PHP_PECL_APCU_VERSION="=5.1.28-r0"
 # renovate: datasource=apk depName=php83-pecl-memcached versioning=loose
