@@ -3,14 +3,14 @@ name: Build and push docker image
 on:
   push:
     tags: ['*']
-    branches: ["php8.3"]
+    branches: ["dev", "php*"]
     paths-ignore:
       - README.md
       - LICENSE
       - .github/workflows/update-dockerhub-desc.yml
       - .github/workflows/test-pr.yml
   #pull_request:
-  #  branches: ["php8.3"]
+  #  branches: ["dev"]
 
 env:
   IMAGE_REGISTRY: ${{ vars.REGISTRY_PUBLIC }}
