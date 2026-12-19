@@ -11,7 +11,7 @@ ARG PHP_V=84
 ENV PHP_RUNTIME=php${PHP_V}
 ENV PHP_FPM_RUNTIME=php-fpm${PHP_V}
 # renovate: datasource=apk depName=php84 versioning=loose
-ENV PHP_VERSION="=8.4.28-r0"
+ENV PHP_VERSION="=8.4.29-r0"
 # renovate: datasource=apk depName=php84-pecl-apcu versioning=loose
 ARG PHP_PECL_APCU_VERSION="=5.1.28-r0"
 # renovate: datasource=apk depName=php84-pecl-memcached versioning=loose
@@ -99,7 +99,7 @@ RUN apk --no-cache add \
     && chown -R nobody:nobody /run /var/lib/nginx /var/log/nginx
 
 # Replace stock musl-linked php iconv with the GNU libiconv build from upstream.
-COPY --from=ghcr.io/erseco/alpine-php-webserver:3.24-php84@sha256:51dec627ce95f3349f894625baef0eaf272deecb5182c8858f2714fd4fb42f18 /usr/lib/${PHP_RUNTIME}/modules/iconv.so /usr/lib/${PHP_RUNTIME}/modules/iconv.so
+COPY --from=ghcr.io/erseco/alpine-php-webserver:3.24-php84@sha256:2bf52b83b3aa4130920d49a1bdb0353a124154473bc3b2c33a869e47ef0fd4b1 /usr/lib/${PHP_RUNTIME}/modules/iconv.so /usr/lib/${PHP_RUNTIME}/modules/iconv.so
 
 # Add configuration files
 COPY --chown=nobody rootfs/ /
