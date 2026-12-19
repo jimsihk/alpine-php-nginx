@@ -35,6 +35,34 @@
       ]
     },
     {
+      "description": "Group non-major GitHub Actions workflow updates separately",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "matchCurrentVersion": "!/^0/",
+      "groupName": "all non-major GitHub Action workflow dependencies",
+      "groupSlug": "all-non-major-github-actions"
+    },
+    {
+      "description": "Group non-major Dockerfile updates separately",
+      "matchFileNames": [
+        "Dockerfile"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "matchCurrentVersion": "!/^0/",
+      "groupName": "all non-major Dockerfile dependencies",
+      "groupSlug": "all-non-major-dockerfile"
+    },
+    {
       "matchPackageNames": [
         "alpine",
         "ghcr.io/erseco/alpine-php-webserver"
