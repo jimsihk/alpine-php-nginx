@@ -14,7 +14,7 @@
         "apk"
       ],
       "registryUrls": [
-        "https://dl-cdn.alpinelinux.org/alpine?branch=v3.24&components=main,community&arch=x86_64"
+        "https://dl-cdn.alpinelinux.org/alpine?branch=v3.25&components=main,community&arch=x86_64"
       ]
     },
     {
