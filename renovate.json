@@ -18,23 +18,6 @@
       ]
     },
     {
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "matchCurrentVersion": "!/^0/",
-      "automerge": true,
-      "automergeType": "pr",
-      "platformAutomerge": true,
-      "groupName": "all non-major dependencies",
-      "groupSlug": "all-minor-patch",
-      "matchPackageNames": [
-        "!alpine",
-        "!ghcr.io/erseco/alpine-php-webserver"
-      ]
-    },
-    {
       "description": "Group non-major GitHub Actions workflow updates separately",
       "matchManagers": [
         "github-actions"
@@ -49,9 +32,9 @@
       "groupSlug": "all-non-major-github-actions"
     },
     {
-      "description": "Group non-major Dockerfile updates separately",
-      "matchFileNames": [
-        "Dockerfile"
+      "description": "Group non-major Alpine APK package updates separately",
+      "matchDatasources": [
+        "apk"
       ],
       "matchUpdateTypes": [
         "minor",
@@ -59,8 +42,8 @@
         "digest"
       ],
       "matchCurrentVersion": "!/^0/",
-      "groupName": "all non-major Dockerfile dependencies",
-      "groupSlug": "all-non-major-dockerfile"
+      "groupName": "all non-major Alpine packages",
+      "groupSlug": "all-non-major-alpine-packages"
     },
     {
       "matchPackageNames": [
