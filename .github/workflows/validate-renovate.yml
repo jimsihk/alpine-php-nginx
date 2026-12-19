@@ -34,12 +34,13 @@ jobs:
           VALIDATION_OUTCOME: ${{ steps.renovate-validation.outcome }}
         run: |
           {
-            echo "## Renovate configuration validation"
-            echo
-            echo "| Item | Result |"
-            echo "| --- | --- |"
-            echo "| Configuration | `renovate.json` |"
-            echo "| Validation | **${VALIDATION_OUTCOME}** |"
-            echo "| Mode | Strict repository configuration (`global: false`) |"
-            echo "| Validator | `suzuki-shunsuke/github-action-renovate-config-validator@v2.5.0` |"
+            printf '%s\\n' \\
+              '## Renovate configuration validation' \\
+              '' \\
+              '| Item | Result |' \\
+              '| --- | --- |' \\
+              '| Configuration | `renovate.json` |' \\
+              "| Validation | **${VALIDATION_OUTCOME}** |" \\
+              '| Mode | Strict repository configuration (`global: false`) |' \\
+              '| Validator | `suzuki-shunsuke/github-action-renovate-config-validator@v2.5.0` |'
           } >> "$GITHUB_STEP_SUMMARY"
