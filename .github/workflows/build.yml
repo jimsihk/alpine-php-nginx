@@ -3,7 +3,7 @@ name: Build and push docker image
 on:
   push:
     tags: ['*']
-    branches: ["dev"]
+    branches: ["php8.0"]
     paths-ignore:
       - README.md
       - LICENSE
