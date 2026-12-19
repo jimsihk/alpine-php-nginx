@@ -3,7 +3,7 @@ name: Validate Renovate Configuration
 on:
   pull_request:
     branches:
-      - dev
+      - php8.3
     paths:
       - renovate.json
       - .github/workflows/validate-renovate.yml
