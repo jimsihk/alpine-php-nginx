@@ -126,7 +126,7 @@ jobs:
 
       - name: Check for dependency update
         if: ${{ needs.build-container.result == 'failure' }}
-        uses: Jolg42/action-renovate-checkbox@41dd2f6ef1c9e53ceda0145f24473ce53512d37a # 1.0.1
+        uses: Jolg42/action-renovate-checkbox@5f9c565df24ca99f9f38ecca824de2b43c6c1602 # 1.0.0
         with:
           master-issue-id: ${{ vars.RENOVATE_ISSUE_ID }}
         env:
