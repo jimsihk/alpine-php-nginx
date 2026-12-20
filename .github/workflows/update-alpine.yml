@@ -42,7 +42,7 @@ jobs:
       - name: Get current Alpine version from Dockerfile
         id: current
         run: |
-          VERSION=$(grep -m1 'FROM.*alpine:' Dockerfile | grep -oP '\\d+\\.\\d+\\.\\d+')
+          VERSION=$(grep -m1 'FROM.*alpine:' Dockerfile | grep -oP '\d+\.\d+\.\d+')
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
           echo "major=$(echo ${VERSION} | cut -d'.' -f1)" >> $GITHUB_OUTPUT
           echo "minor=$(echo ${VERSION} | cut -d'.' -f2)" >> $GITHUB_OUTPUT
@@ -56,7 +56,7 @@ jobs:
           data = json.load(sys.stdin)
           versions = []
           for tag in data.get('results', []):
-              m = re.match(r'^(\\d+)\\.(\\d+)\\.(\\d+)$', tag['name'])
+              m = re.match(r'^(\d+)\.(\d+)\.(\d+)$', tag['name'])
               if m:
                   versions.append(tuple(int(x) for x in m.groups()))
           if versions:
@@ -110,7 +110,7 @@ jobs:
         id: pkgs
         run: |
           NEW_VERSION=${{ steps.latest.outputs.version }}
-          PHP_V=$(grep 'ARG PHP_V=' Dockerfile | grep -oP '\\d+')
+          PHP_V=$(grep 'ARG PHP_V=' Dockerfile | grep -oP '\d+')
           echo "php_v=${PHP_V}" >> $GITHUB_OUTPUT
 
           docker pull -q alpine:${NEW_VERSION}
@@ -172,7 +172,7 @@ jobs:
           sed -i "s|alpine:${CURR_VERSION}|alpine:${NEW_VERSION}|g" Dockerfile
 
           # Update the Renovate APK repository branch to match the new Alpine major/minor version
-          sed -E "s|^([[:space:]]*\\\"https://dl-cdn\\.alpinelinux\\.org/alpine\\?branch=)v[0-9]+\\.[0-9]+(&components=main,community&arch=x86_64\\\")$|\\1v${NEW_MAJOR}.${NEW_MINOR}\\2|" renovate.json > renovate.json.tmp
+          sed -E "s|^([[:space:]]*\"https://dl-cdn\.alpinelinux\.org/alpine\?branch=)v[0-9]+\.[0-9]+(&components=main,community&arch=x86_64\")$|\1v${NEW_MAJOR}.${NEW_MINOR}\2|" renovate.json > renovate.json.tmp
           mv renovate.json.tmp renovate.json
 
           # Helper: update a version variable in Dockerfile only when a new version was found
@@ -180,7 +180,7 @@ jobs:
             local var_name="$1"
             local new_ver="$2"
             if [ -n "${new_ver}" ]; then
-              sed -i "s|\\(${var_name}=\\\"=\\).*\\\"|\\1${new_ver}\\\"|" Dockerfile
+              sed -i "s|\(${var_name}=\"=\).*\"|\1${new_ver}\"|" Dockerfile
             fi
           }
 
