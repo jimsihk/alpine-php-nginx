@@ -27,17 +27,25 @@ not inferred from the Dockerfile's package pin.
 - CLI and FPM PHP versions and the required core, APCu, Memcached and Redis
   extensions in both SAPIs.
 - Effective environment-driven INI settings, timezone, OPcache/JIT and
-  `expose_php`; an environment-substituted custom router also verifies that
-  unrelated NGINX variables survive `envsubst`.
-- Static-file serving, PHP execution, missing-script handling, custom routing,
+  `expose_php`; the test verifies custom-router substitution and that NGINX
+  variables such as `$uri` and `$is_args` survive `envsubst`.
+- Static-file serving, PHP execution, index fallback, custom-router selection,
   response headers, gzip, uploads and NGINX request-body limits.
 - FPM socket accessibility, ping/status endpoints, ondemand pool settings,
   worker environment, process limits and worker output configuration.
 - `nobody` execution, writable runtime directories, runit/NGINX/FPM process
   presence, startup-script ordering and failure handling, and SIGTERM shutdown.
-- Existing published multi-platform image manifest and vulnerability scans.
-  The current-source multi-architecture rebuild remains a separate check and
-  can be blocked by the stale APK package pins noted above.
+- Runtime execution on all published platforms (386, amd64, arm/v7, arm64,
+  ppc64le and s390x), plus vulnerability scans of the published baseline image.
+
+## Known issue discovered during baseline testing
+
+When `custom_router` is set to an existing PHP file (for example `/r.php`),
+the current NGINX `try_files` flow serves that file as static text instead of
+passing it to PHP-FPM. This exposes the PHP source. The passing baseline check
+uses a static custom-router target and separately verifies direct PHP execution;
+it does not treat PHP source disclosure as acceptable behaviour. A PHP custom
+router must be corrected and re-tested before relying on that configuration.
 
 ## Reusing the suite after migration
 

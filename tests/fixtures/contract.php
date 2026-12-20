@@ -18,6 +18,8 @@ $extensions = array_map('strtolower', $loadedExtensions);
 sort($extensions);
 $extensionVersions = [];
 foreach ($loadedExtensions as $extension) $extensionVersions[strtolower($extension)] = phpversion($extension) ?: null;
+$nginxConfig = @file_get_contents('/etc/nginx/nginx.conf') ?: '';
+preg_match('/try_files\s+([^;]+);/', $nginxConfig, $tryFilesMatch);
 $check = $_GET['check'] ?? 'runtime';
 if ($check === 'runtime') {
     echo json_encode([
@@ -48,6 +50,7 @@ if ($check === 'runtime') {
             'opcache.interned_strings_buffer' => ini_get('opcache.interned_strings_buffer'),
             'opcache.max_accelerated_files' => ini_get('opcache.max_accelerated_files'),
         ],
+        'nginx_try_files' => $tryFilesMatch[1] ?? null,
         'uid' => process_uid(),
         'fpm_environment' => getenv('CONTRACT_FPM_ENV') ?: null,
         'startup_order' => @file_get_contents('/tmp/contract-init-order') ?: null,

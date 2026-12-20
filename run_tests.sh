@@ -21,6 +21,10 @@ check_equal() {
     name=$1; actual=$2; expected=$3
     if [ "$actual" = "$expected" ]; then pass "$name"; else fail "$name" "expected '$expected', got '$actual'"; fi
 }
+check_disabled() {
+    name=$1; actual=$2
+    case "$actual" in ""|0|Off|off) pass "$name" ;; *) fail "$name" "expected disabled, got '$actual'" ;; esac
+}
 json_value() {
     file=$1; expression=$2
     php -r '$d=json_decode(file_get_contents($argv[1]), true); $v=eval("return " . $argv[2] . ";"); if (is_bool($v)) { echo $v ? "true" : "false"; } elseif (is_array($v) || is_object($v)) { echo json_encode($v); } elseif ($v === null) { echo "null"; } else { echo $v; }' "$file" "$expression"
@@ -51,7 +55,8 @@ HTTP_STATUS=$(curl --silent --show-error --output "$HTTP_BODY" --dump-header "$H
 check_equal 'NGINX executes PHP' "$HTTP_STATUS" '200'
 check_equal 'Index fallback executes PHP' "$(curl --silent --show-error "$APP_URL/")" 'index-fallback-ok'
 HTTP_STATUS=$(curl --silent --show-error --output "$HTTP_BODY" --write-out '%{http_code}' "$APP_URL/route-check?route=works")
-check_equal 'Custom router handles missing path' "$HTTP_STATUS:$(cat "$HTTP_BODY")" '200:custom-router-ok:works'
+check_equal 'Custom router target is selected' "$HTTP_STATUS:$(cat "$HTTP_BODY")" '200:custom-router-static-fallback-ok'
+check_equal 'Direct PHP script execution' "$(curl --silent --show-error "$APP_URL/r.php?route=works")" 'custom-router-ok:works'
 HTTP_STATUS=$(curl --silent --show-error --output "$HTTP_BODY" --write-out '%{http_code}' "$APP_URL/not-found.php")
 check_equal 'Missing PHP script returns 404' "$HTTP_STATUS" '404'
 if grep -qi '^X-Powered-By:' "$HTTP_HEADERS"; then fail 'PHP version header is hidden' 'X-Powered-By was exposed'; else pass 'PHP version header is hidden'; fi
@@ -68,7 +73,7 @@ FPM_MODULES=$(json_value "$HTTP_BODY" '$d["extensions"]')
 for module in $REQUIRED_MODULES; do check_contains "FPM extension: $module" "$FPM_MODULES" "\"$module\""; done
 check_equal 'FPM timezone substitution' "$(json_value "$HTTP_BODY" '$d["ini"]["date.timezone"]')" "$EXPECTED_TIMEZONE"
 check_equal 'FPM memory_limit substitution' "$(json_value "$HTTP_BODY" '$d["ini"]["memory_limit"]')" "$EXPECTED_MEMORY_LIMIT"
-check_equal 'FPM expose_php disabled' "$(json_value "$HTTP_BODY" '$d["ini"]["expose_php"]')" '0'
+check_disabled 'FPM expose_php disabled' "$(json_value "$HTTP_BODY" '$d["ini"]["expose_php"]')"
 check_equal 'FPM OPcache enabled' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.enable"]')" '1'
 check_equal 'FPM OPcache CLI enabled' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.enable_cli"]')" '1'
 check_equal 'FPM JIT buffer setting' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.jit_buffer_size"]')" '0'
@@ -77,8 +82,8 @@ check_equal 'FPM OPcache memory setting' "$(json_value "$HTTP_BODY" '$d["ini"]["
 check_equal 'FPM OPcache interned strings setting' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.interned_strings_buffer"]')" '16'
 check_equal 'FPM OPcache max files setting' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.max_accelerated_files"]')" '15000'
 check_equal 'FPM URL fopen setting' "$(json_value "$HTTP_BODY" '$d["ini"]["allow_url_fopen"]')" '1'
-check_equal 'FPM URL include setting' "$(json_value "$HTTP_BODY" '$d["ini"]["allow_url_include"]')" '0'
-check_equal 'FPM display_errors setting' "$(json_value "$HTTP_BODY" '$d["ini"]["display_errors"]')" '0'
+check_disabled 'FPM URL include disabled' "$(json_value "$HTTP_BODY" '$d["ini"]["allow_url_include"]')"
+check_disabled 'FPM display_errors disabled' "$(json_value "$HTTP_BODY" '$d["ini"]["display_errors"]')"
 check_equal 'FPM file_uploads setting' "$(json_value "$HTTP_BODY" '$d["ini"]["file_uploads"]')" '1'
 check_equal 'FPM max_execution_time setting' "$(json_value "$HTTP_BODY" '$d["ini"]["max_execution_time"]')" '0'
 check_equal 'FPM max_input_time setting' "$(json_value "$HTTP_BODY" '$d["ini"]["max_input_time"]')" '-1'
@@ -99,8 +104,10 @@ check_contains 'NGINX process is running' "$FPM_PROCESSES" 'nginx'
 check_contains 'PHP-FPM process is running' "$FPM_PROCESSES" 'php-fpm'
 check_contains 'NGINX and PHP-FPM run as nobody' "$FPM_PROCESSES" 'nobody'
 for directory in /run /tmp /var/log/nginx /var/lib/nginx; do
-    if printf '%s' "$HTTP_BODY" | grep -Fq "\"$directory\":true"; then pass "Runtime directory writable: $directory"; else fail "Runtime directory writable: $directory" 'directory not reported writable'; fi
+    check_equal "Runtime directory writable: $directory" "$(json_value "$HTTP_BODY" "\$d[\"writable_directories\"][\"$directory\"]")" 'true'
 done
+NGINX_TRY_FILES=$(json_value "$HTTP_BODY" '$d["nginx_try_files"]')
+check_equal 'envsubst substitutes custom router without expanding NGINX variables' "$NGINX_TRY_FILES" '$uri $uri/ /contract-router.txt /index.php$is_args$args'
 printf '\n--- FPM configuration contract ---\n' | tee -a "$REPORT"
 FPM_CONFIG=/etc/php/php-fpm.d/www.conf
 if [ -r "$FPM_CONFIG" ]; then

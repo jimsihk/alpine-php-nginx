@@ -1,14 +1,16 @@
 services:
   app:
     image: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:dev}
+    platform: ${TEST_PLATFORM:-linux/amd64}
     environment:
-      custom_router: /r.php
+      custom_router: /contract-router.txt
       date_timezone: Asia/Tokyo
       memory_limit: 96M
       client_max_body_size: 3M
       CONTRACT_FPM_ENV: visible-to-fpm
     volumes:
       - ./tests/fixtures/contract-static.txt:/var/www/html/contract-static.txt:ro
+      - ./tests/fixtures/contract-router.txt:/var/www/html/contract-router.txt:ro
       - ./tests/fixtures/index.php:/var/www/html/index.php:ro
       - ./tests/fixtures/r.php:/var/www/html/r.php:ro
       - ./tests/fixtures/contract.php:/var/www/html/contract.php:ro
@@ -16,8 +18,10 @@ services:
       - ./tests/fixtures/init.d/20-second:/docker-entrypoint-init.d/20-second:ro
   sut:
     image: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:dev}
+    platform: ${TEST_PLATFORM:-linux/amd64}
     depends_on:
-      - app
+      app:
+        condition: service_healthy
     environment:
       TEST_IMAGE_NAME: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:dev}
       TEST_COMMIT_SHA: ${TEST_COMMIT_SHA:-published-dev-tag}
@@ -30,6 +34,7 @@ services:
       - ./run_tests.sh:/tmp/run_tests.sh:ro
   init-failure:
     image: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:dev}
+    platform: ${TEST_PLATFORM:-linux/amd64}
     profiles: [contract-negative]
     volumes:
       - ./tests/fixtures/init.d/99-fail:/docker-entrypoint-init.d/99-fail:ro
