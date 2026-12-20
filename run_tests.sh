@@ -50,7 +50,7 @@ check_equal 'CLI runtime user is nobody' "$(id -un)" 'nobody'
 # Assert the effective CLI INI values independently from the FPM values reported below.
 # CLI and FPM load the same environment-substituted custom.ini, but their SAPI-specific
 # defaults (and OPcache CLI settings) can differ.
-cli_ini() { php -r 'echo ini_get($argv[1]);' "$1"; }
+cli_ini() { php -r '$v=ini_get($argv[1]); echo $v === false ? "false" : $v;' "$1"; }
 check_equal 'CLI timezone substitution' "$(cli_ini date.timezone)" "$EXPECTED_TIMEZONE"
 check_equal 'CLI URL fopen setting' "$(cli_ini allow_url_fopen)" '1'
 check_disabled 'CLI URL include disabled' "$(cli_ini allow_url_include)"
