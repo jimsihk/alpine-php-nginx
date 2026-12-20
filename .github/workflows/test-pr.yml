@@ -12,7 +12,15 @@ env:
 
 jobs:
   build-and-test-pr:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            platforms: ["linux/386", "linux/amd64", "linux/ppc64le", "linux/s390x"]
+          - runner: ubuntu-24.04-arm
+            platforms: ["linux/arm/v7", "linux/arm64"]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
@@ -26,12 +34,12 @@ jobs:
           image: tonistiigi/binfmt:latest
           platforms: all
 
-      - name: Run regression suite on every published architecture
+      - name: Run regression suite on published architectures (${{ matrix.runner }})
         run: |
           set -eu
           export TEST_IMAGE_NAME=${{ env.IMAGE_NAME }}:dev
           export TEST_COMMIT_SHA='published dev image; see per-platform digest below'
-          for platform in linux/386 linux/amd64 linux/arm/v7 linux/arm64 linux/ppc64le linux/s390x; do
+          for platform in ${{ join(matrix.platforms, ' ') }}; do
             echo "## Regression baseline: $platform" >> "$GITHUB_STEP_SUMMARY"
             export TEST_PLATFORM="$platform"
             docker compose --file docker-compose.test.yml down --remove-orphans
@@ -62,6 +70,7 @@ jobs:
           done
 
       - name: Run Trivy vulnerability scanner for baseline image
+        if: matrix.runner == 'ubuntu-latest'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: 'docker.io/${{ env.IMAGE_NAME }}:dev'
@@ -72,6 +81,7 @@ jobs:
           TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
 
       - name: Run the Anchore scan action for baseline image
+        if: matrix.runner == 'ubuntu-latest'
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         id: anchore-scan-pr
         with:
@@ -80,9 +90,11 @@ jobs:
           fail-build: false
 
       - name: Set up Docker Buildx
+        if: matrix.runner == 'ubuntu-latest'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Try build multi-arch from source
+        if: matrix.runner == 'ubuntu-latest'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
