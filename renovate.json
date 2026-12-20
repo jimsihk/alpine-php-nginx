@@ -66,18 +66,6 @@
         "\\# renovate: datasource=(?<datasource>.*?) depName=(?<depName>.*?)( versioning=(?<versioning>.*?))?\\s(ENV|ARG) .*?_VERSION=\\\"=?(?<currentValue>.*)\\\"\\s"
       ],
       "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/^Dockerfile$/"
-      ],
-      "matchStrings": [
-        "\\# renovate: datasource=github-releases depName=krakjoe/apcu versioning=semver\\sARG PHP_PECL_APCU_VERSION=\\\"(?<currentValue>.*?)\\\"",
-        "\\# renovate: datasource=github-releases depName=php-memcached-dev/php-memcached versioning=semver\\sARG PHP_PECL_MEMCACHED_VERSION=\\\"(?<currentValue>.*?)\\\"",
-        "\\# renovate: datasource=github-releases depName=phpredis/phpredis versioning=semver\\sARG PHP_PECL_REDIS_VERSION=\\\"(?<currentValue>.*?)\\\""
-      ],
-      "versioningTemplate": "semver"
     }
   ]
 }
