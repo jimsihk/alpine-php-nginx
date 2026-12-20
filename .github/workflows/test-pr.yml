@@ -41,7 +41,8 @@ jobs:
             platform: linux/arm64
             qemu: false
     runs-on: ${{ matrix.runner }}
-    # Allow a cold multi-architecture cache to populate; warm builds should be much faster.\n    timeout-minutes: 30
+    # Allow a cold multi-architecture cache to populate; warm builds should be much faster.
+    timeout-minutes: 30
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
