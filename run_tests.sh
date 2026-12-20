@@ -61,6 +61,10 @@ for package in $REQUIRED_APK_PACKAGES; do
         fail "APK package installed: $package" 'explicit Dockerfile package is missing'
     fi
 done
+# gettext is used only in the build layer to extract envsubst and must not remain installed.
+for package in .gettext gettext; do
+    if apk info -e "$package" >/dev/null 2>&1; then fail "Build-only APK package removed: $package" 'package remains in the runtime image'; else pass "Build-only APK package removed: $package"; fi
+done
 for executable in php php-fpm nginx runsvdir curl envsubst; do
     if command -v "$executable" >/dev/null 2>&1; then pass "Runtime executable available: $executable"; else fail "Runtime executable available: $executable" 'command not found'; fi
 done
