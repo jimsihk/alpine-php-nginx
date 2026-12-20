@@ -132,10 +132,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Require every architecture build, regression test and scan to pass
-        if: needs.build-and-scan.result != 'success'
+        if: ${{ always() && needs.build-and-scan.result != 'success' }}
         run: |
           echo "Architecture build, runtime regression and scan matrix: ${{ needs.build-and-scan.result }}"
           exit 1
 
       - name: Confirm all PR checks passed
+        if: ${{ always() && needs.build-and-scan.result == 'success' }}
         run: echo "All six PR image builds, runtime regression tests, Trivy scans and Anchore scans passed."
