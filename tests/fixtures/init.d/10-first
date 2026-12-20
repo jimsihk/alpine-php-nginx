@@ -1,0 +1,2 @@
+#!/bin/sh
+printf 'first\n' >> /tmp/contract-init-order

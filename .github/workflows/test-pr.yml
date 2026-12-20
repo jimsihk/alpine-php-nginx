@@ -2,33 +2,55 @@ name: Build and test PR
 
 on:
   pull_request:
-    branches: ["dev", "php*"]
+    branches: ["dev", "php*", "main"]
     paths-ignore:
       - README.md
       - LICENSE
 
 env:
-  # github.repository as <account>/<repo>
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  build-and-test-pr:
-    runs-on: ubuntu-latest
+  build-and-scan:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: 386
+            runner: ubuntu-latest
+            platform: linux/386
+            qemu: true
+          - id: amd64
+            runner: ubuntu-latest
+            platform: linux/amd64
+            qemu: false
+          - id: ppc64le
+            runner: ubuntu-latest
+            platform: linux/ppc64le
+            qemu: true
+          - id: s390x
+            runner: ubuntu-latest
+            platform: linux/s390x
+            qemu: true
+          - id: arm-v7
+            runner: ubuntu-24.04-arm
+            platform: linux/arm/v7
+            qemu: true
+          - id: arm64
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            qemu: false
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Try build and Test
-        run: |
-          export TEST_IMAGE_NAME=${{ env.IMAGE_NAME }}:${{ github.sha }}
-          docker compose --file docker-compose.test.yml up --exit-code-from sut -t 10 --build
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up QEMU
-        id: qemu
+        if: matrix.qemu
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           image: tonistiigi/binfmt:latest
@@ -36,31 +58,85 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        id: buildx
 
-      - name: Try build multi-arch
+      - name: Build PR source image for ${{ matrix.platform }}
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
-          tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
-          platforms: ${{ vars.CONTAINER_ARCH }}
+          load: true
+          tags: ${{ env.IMAGE_NAME }}:pr-${{ github.sha }}-${{ matrix.id }}
+          platforms: ${{ matrix.platform }}
           provenance: false
 
-      - name: Run Trivy vulnerability scanner for PR
+      - name: Run runtime regression suite on PR image (${{ matrix.platform }})
+        env:
+          TEST_IMAGE_NAME: ${{ env.IMAGE_NAME }}:pr-${{ github.sha }}-${{ matrix.id }}
+          TEST_PLATFORM: ${{ matrix.platform }}
+          TEST_COMMIT_SHA: pr@${{ github.sha }}
+        run: |
+          set -eu
+          echo "## PR runtime regression: $TEST_PLATFORM" >> "$GITHUB_STEP_SUMMARY"
+          docker compose --file docker-compose.test.yml down --remove-orphans
+          docker compose --file docker-compose.test.yml up --exit-code-from sut -t 10
+
+          app_id="$(docker compose --file docker-compose.test.yml ps --all --quiet app)"
+          test -n "$app_id"
+          state="$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}' "$app_id")"
+          echo "App container state ($TEST_PLATFORM): $state"
+          case "$state" in "exited 0 false"|"exited 143 false") ;; *) echo "Unexpected app shutdown state: $state"; exit 1 ;; esac
+
+          docker compose --file docker-compose.test.yml logs app | tee "/tmp/app-${{ matrix.id }}.log"
+          grep -q 'shutting down container' "/tmp/app-${{ matrix.id }}.log"
+          grep -q 'ok: down: nginx' "/tmp/app-${{ matrix.id }}.log"
+          grep -q 'ok: down: php' "/tmp/app-${{ matrix.id }}.log"
+
+          set +e
+          docker compose --file docker-compose.test.yml --profile contract-negative run --no-deps init-failure
+          init_failure_status=$?
+          set -e
+          test "$init_failure_status" -eq 23
+          echo "Startup failure contract passed ($TEST_PLATFORM; expected exit code 23)."
+
+          docker image inspect "$TEST_IMAGE_NAME" --format 'Image ID: {{.Id}}; Repo digests: {{json .RepoDigests}}; Created: {{.Created}}; Size bytes: {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
+          docker compose --file docker-compose.test.yml down --remove-orphans
+
+      - name: Record exact PR image being scanned
+        env:
+          SCAN_IMAGE: ${{ env.IMAGE_NAME }}:pr-${{ github.sha }}-${{ matrix.id }}
+        run: |
+          set -eu
+          docker image inspect "$SCAN_IMAGE" --format 'Image ID: {{.Id}}; OS/Architecture: {{.Os}}/{{.Architecture}}; Created: {{.Created}}' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Run Trivy vulnerability scanner on PR image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: 'docker.io/${{ env.IMAGE_NAME }}:${{ github.sha }}'
-          format: 'table'
-          severity: 'CRITICAL,HIGH'
+          image-ref: ${{ env.IMAGE_NAME }}:pr-${{ github.sha }}-${{ matrix.id }}
+          format: table
+          severity: CRITICAL,HIGH
           exit-code: 0
         env:
           TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
 
-      - name: Run the Anchore scan action for PR
+      - name: Run Anchore scan on PR image
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         id: anchore-scan-pr
         with:
-          image: 'docker.io/${{ env.IMAGE_NAME }}:${{ github.sha }}'
+          image: ${{ env.IMAGE_NAME }}:pr-${{ github.sha }}-${{ matrix.id }}
           output-format: table
           fail-build: false
+
+  build-and-test-pr:
+    needs: [build-and-scan]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every architecture build, regression test and scan to pass
+        if: ${{ always() && needs.build-and-scan.result != 'success' }}
+        run: |
+          echo "Architecture build, runtime regression and scan matrix: ${{ needs.build-and-scan.result }}"
+          exit 1
+
+      - name: Confirm all PR checks passed
+        if: ${{ always() && needs.build-and-scan.result == 'success' }}
+        run: echo "All six PR image builds, runtime regression tests, Trivy scans and Anchore scans passed."
