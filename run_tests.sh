@@ -87,6 +87,7 @@ if grep -qi '^Content-Encoding: gzip' "$HTTP_HEADERS"; then pass 'NGINX gzip com
 curl --silent --show-error --output "$HTTP_BODY" "$APP_URL/contract.php?check=runtime"
 printf '\nFPM runtime inventory and effective configuration:\n' | tee -a "$REPORT"
 cat "$HTTP_BODY" | tee -a "$REPORT"
+printf '\n--- PHP CLI configuration assertions ---\n' | tee -a "$REPORT"
 # The CLI probe runs inside the application container so it sees the same
 # environment-substituted configuration as the FPM process under test.
 cli_ini() { json_value "$HTTP_BODY" "\$d['cli_ini']['$1']"; }
