@@ -25,10 +25,12 @@ jobs:
 
       - name: Generate release token
         id: generate_release_token
-        uses: tibdex/github-app-token@3beb63f4bd073e61482598c45c71c1019b59b73a # v2.1.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          app_id: ${{ secrets.RELEASE_BOT_APP_ID }}
-          private_key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          client-id: ${{ secrets.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
 
       - name: Checkout default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,7 +42,7 @@ jobs:
       - name: Get current Alpine version from Dockerfile
         id: current
         run: |
-          VERSION=$(grep -m1 'FROM.*alpine:' Dockerfile | grep -oP '\d+\.\d+\.\d+')
+          VERSION=$(grep -m1 'FROM.*alpine:' Dockerfile | grep -oP '\\d+\\.\\d+\\.\\d+')
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
           echo "major=$(echo ${VERSION} | cut -d'.' -f1)" >> $GITHUB_OUTPUT
           echo "minor=$(echo ${VERSION} | cut -d'.' -f2)" >> $GITHUB_OUTPUT
@@ -54,7 +56,7 @@ jobs:
           data = json.load(sys.stdin)
           versions = []
           for tag in data.get('results', []):
-              m = re.match(r'^(\d+)\.(\d+)\.(\d+)$', tag['name'])
+              m = re.match(r'^(\\d+)\\.(\\d+)\\.(\\d+)$', tag['name'])
               if m:
                   versions.append(tuple(int(x) for x in m.groups()))
           if versions:
@@ -108,7 +110,7 @@ jobs:
         id: pkgs
         run: |
           NEW_VERSION=${{ steps.latest.outputs.version }}
-          PHP_V=$(grep 'ARG PHP_V=' Dockerfile | grep -oP '\d+')
+          PHP_V=$(grep 'ARG PHP_V=' Dockerfile | grep -oP '\\d+')
           echo "php_v=${PHP_V}" >> $GITHUB_OUTPUT
 
           docker pull -q alpine:${NEW_VERSION}
@@ -170,7 +172,7 @@ jobs:
           sed -i "s|alpine:${CURR_VERSION}|alpine:${NEW_VERSION}|g" Dockerfile
 
           # Update the Renovate APK repository branch to match the new Alpine major/minor version
-          sed -E "s|^([[:space:]]*\"https://dl-cdn\.alpinelinux\.org/alpine\?branch=)v[0-9]+\.[0-9]+(&components=main,community&arch=x86_64\")$|\1v${NEW_MAJOR}.${NEW_MINOR}\2|" renovate.json > renovate.json.tmp
+          sed -E "s|^([[:space:]]*\\\"https://dl-cdn\\.alpinelinux\\.org/alpine\\?branch=)v[0-9]+\\.[0-9]+(&components=main,community&arch=x86_64\\\")$|\\1v${NEW_MAJOR}.${NEW_MINOR}\\2|" renovate.json > renovate.json.tmp
           mv renovate.json.tmp renovate.json
 
           # Helper: update a version variable in Dockerfile only when a new version was found
@@ -178,7 +180,7 @@ jobs:
             local var_name="$1"
             local new_ver="$2"
             if [ -n "${new_ver}" ]; then
-              sed -i "s|\(${var_name}=\"=\).*\"|\1${new_ver}\"|" Dockerfile
+              sed -i "s|\\(${var_name}=\\\"=\\).*\\\"|\\1${new_ver}\\\"|" Dockerfile
             fi
           }
 
