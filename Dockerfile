@@ -9,6 +9,10 @@ LABEL org.opencontainers.image.title="alpine-php-nginx" \
 # PECL extensions are pinned independently from the official PHP base image.
 # renovate: datasource=github-releases depName=krakjoe/apcu versioning=semver
 ARG PHP_PECL_APCU_VERSION="5.1.28"
+# renovate: datasource=github-releases depName=igbinary/igbinary versioning=semver
+ARG PHP_PECL_IGBINARY_VERSION="3.2.16"
+# renovate: datasource=github-releases depName=msgpack/msgpack-php versioning=semver
+ARG PHP_PECL_MSGPACK_VERSION="3.0.1"
 # renovate: datasource=github-releases depName=php-memcached-dev/php-memcached versioning=semver
 ARG PHP_PECL_MEMCACHED_VERSION="3.4.0"
 # renovate: datasource=github-releases depName=phpredis/phpredis versioning=semver
@@ -68,6 +72,10 @@ RUN set -eux; \
     docker-php-ext-install -j"$(nproc)" exif gd intl mysqli pgsql soap zip; \
     pecl install "apcu-${PHP_PECL_APCU_VERSION}"; \
     docker-php-ext-enable apcu; \
+    pecl install "igbinary-${PHP_PECL_IGBINARY_VERSION}"; \
+    docker-php-ext-enable igbinary; \
+    pecl install "msgpack-${PHP_PECL_MSGPACK_VERSION}"; \
+    docker-php-ext-enable msgpack; \
     pecl install "memcached-${PHP_PECL_MEMCACHED_VERSION}"; \
     docker-php-ext-enable memcached; \
     pecl install "redis-${PHP_PECL_REDIS_VERSION}"; \

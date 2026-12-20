@@ -74,8 +74,9 @@ expected extension is loaded in both environments.
 
 The extensions include database drivers (`mysqli`, `pgsql`), networking and
 security support (`openssl`, `curl`, `sodium`), XML and document support,
-image support, and the PECL extensions APCu, Memcached and Redis. It also
-checks Zend OPcache.
+image support, and the PECL extensions APCu, igbinary, msgpack, Memcached and
+Redis. Igbinary and msgpack are also required dependencies of the Memcached
+extension. It also checks Zend OPcache.
 
 Why this matters: an extension can be available in CLI but missing from
 PHP-FPM, or the other way around. A web application may then work in a command
