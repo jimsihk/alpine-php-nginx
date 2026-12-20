@@ -46,7 +46,7 @@ jobs:
           elif grep -Fq -- '- [ ] <!-- manual job -->' "$ISSUE_BODY_FILE"; then
             sed -i 's/- \[ \] <!-- manual job -->/- [x] <!-- manual job -->/' "$ISSUE_BODY_FILE"
             jq -Rs '{body: .}' "$ISSUE_BODY_FILE" |
-              gh api --method PATCH "$ISSUE_ENDPOINT" --input -
+              gh api --silent --method PATCH "$ISSUE_ENDPOINT" --input -
             echo "Renovate manual job checkbox checked."
           else
             echo "::error::The expected Renovate manual-job checkbox was not found in issue #${ISSUE_NUMBER}."
