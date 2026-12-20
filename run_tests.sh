@@ -202,7 +202,7 @@ check_equal 'envsubst substitutes custom router without expanding NGINX variable
 printf '\n--- FPM configuration contract ---\n' | tee -a "$REPORT"
 FPM_CONFIG=/etc/php/php-fpm.d/www.conf
 if [ -r "$FPM_CONFIG" ]; then
-    for expected in 'listen = /run/php-fpm.sock' 'pm = ondemand' 'pm.max_children = 100' 'pm.process_idle_timeout = 10s' 'pm.max_requests = 1000' 'clear_env = no' 'catch_workers_output = yes' 'decorate_workers_output = no' 'ping.path = /fpm-ping' 'pm.status_path = /fpm-status'; do
+    for expected in 'user = nobody' 'group = nobody' 'listen = /run/php-fpm.sock' 'pm = ondemand' 'pm.max_children = 100' 'pm.process_idle_timeout = 10s' 'pm.max_requests = 1000' 'clear_env = no' 'catch_workers_output = yes' 'decorate_workers_output = no' 'ping.path = /fpm-ping' 'pm.status_path = /fpm-status'; do
         if grep -Fq "$expected" "$FPM_CONFIG"; then pass "FPM config: $expected"; else fail "FPM config: $expected" 'setting missing or changed'; fi
     done
 else
