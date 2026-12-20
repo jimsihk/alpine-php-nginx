@@ -36,7 +36,7 @@ RUN set -eux; \
     mv /usr/bin/envsubst /tmp/; \
     runDeps="$( \
         scanelf --needed --nobanner /tmp/envsubst \
-            | awk '{ gsub(/,/, "\\nso:", $2); print "so:" $2 }' \
+            | awk '{ gsub(/,/, "\nso:", $2); print "so:" $2 }' \
             | sort -u \
             | xargs -r apk info --installed \
             | sort -u \
@@ -75,7 +75,7 @@ RUN set -eux; \
     rm -rf /tmp/pear ~/.pearrc; \
     runDeps="$( \
         scanelf --needed --nobanner --format '%n#p' --recursive /usr/local \
-            | tr ',' '\\n' \
+            | tr ',' '\n' \
             | sort -u \
             | awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }' \
     )"; \

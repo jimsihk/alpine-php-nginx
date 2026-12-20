@@ -60,6 +60,12 @@ for _srv in /etc/service/*; do
   sv status "$(basename "$_srv")"
 done
 
+# The official PHP-FPM base image defaults to CMD ["php-fpm"].
+# Runit already starts PHP-FPM, so ignore that inherited default command.
+if [ $# -eq 1 ] && [ "$1" = "php-fpm" ]; then
+    set --
+fi
+
 # If there are additional arguments, execute them
 if [ $# -gt 0 ]; then
     exec "$@"

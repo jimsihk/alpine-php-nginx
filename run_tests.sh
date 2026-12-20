@@ -189,6 +189,8 @@ FPM_PROCESSES=$(json_value "$HTTP_BODY" '$d["processes"]')
 check_contains 'runit supervises services' "$FPM_PROCESSES" 'runsvdir'
 check_contains 'NGINX process is running' "$FPM_PROCESSES" 'nginx'
 check_contains 'PHP-FPM process is running' "$FPM_PROCESSES" 'php-fpm'
+FPM_MASTER_COUNT=$(printf '%s\n' "$FPM_PROCESSES" | grep -c 'php-fpm: master process' || true)
+check_equal 'Only one PHP-FPM master process runs' "$FPM_MASTER_COUNT" '1'
 check_contains 'NGINX and PHP-FPM run as nobody' "$FPM_PROCESSES" 'nobody'
 for directory in /run /tmp /var/log/nginx /var/lib/nginx; do
     check_equal "Runtime directory writable: $directory" "$(json_value "$HTTP_BODY" "\$d[\"writable_directories\"][\"$directory\"]")" 'true'
