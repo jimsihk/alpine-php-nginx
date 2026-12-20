@@ -1,29 +1,37 @@
 # PHP-FPM / NGINX regression baseline
 
-This suite establishes the runtime contract of the currently published APK-based
-image before the PHP base-image migration. The test Compose project pulls the
-published `dev` image instead of rebuilding the Dockerfile: the original PHP APK pin (`8.4.28-r0`) is no longer available from the moving
-Alpine repository. The PHP runtime packages are now installed by their `php84`
-package names without a PHP patch-version constraint; the runtime baseline
-remains the published `dev` image and is identified from the pulled artifact.
+This document defines the runtime compatibility contract established before the
+PHP base-image migration. It records expected behaviour and configuration for
+the existing APK-based image; it is a specification for regression testing,
+not an instruction to pull the published `:dev` image during pull-request
+validation.
 
-The first successful Step 0 CI run records the exact image ID, repository digest,
-creation time and size, Alpine release, CLI PHP version, CLI module list, FPM
-module/version inventory, effective INI values, runtime identity and individual
-test results. Trivy and Anchore scan the same published baseline image.
+## PR validation image
 
-Expected source Dockerfile identity before migration:
+For each pull request, `.github/workflows/test-pr.yml` builds the image from
+the PR's Dockerfile and source once for each supported architecture. The image
+is loaded locally and tagged with the PR commit SHA and architecture. The
+runtime regression suite, Trivy and Anchore all consume that same locally built
+candidate image. PR validation does not substitute the mutable published
+`:dev` tag, publish temporary PR images, or rebuild a separate image for
+testing and scanning.
+
+The workflow records the candidate image ID, OS/architecture and creation
+metadata in the job summary. The image tag used by the test and scan steps
+identifies the same local build for that architecture.
+
+## Expected source Dockerfile identity before migration
 
 - Base: `alpine:3.25.1` (manifest digest pinned in `Dockerfile`).
 - PHP runtime package family: `php84` (no PHP patch-version pin).
-- The published `dev` image used for runtime baseline tests is independent of
-  the source package resolution.
 - Runtime user: `nobody` (UID 65534).
 - NGINX listener: `8080`.
 - PHP-FPM socket: `/run/php-fpm.sock`.
 
-The exact PHP patch version and image identity are taken from the pulled artifact,
-not inferred from the Dockerfile's package pin.
+The exact PHP patch version and image identity are taken from the image built
+for the test run, not inferred from the Dockerfile's package pin. The original
+published APK-based image informed this contract, but the mutable published
+tag is not the PR test artifact.
 
 ## Contract covered
 
@@ -34,8 +42,8 @@ not inferred from the Dockerfile's package pin.
   (`php84` runtime/extension packages, `libssl3`, NGINX, runit, curl and GNU
   libiconv), plus an inventory of installed package versions. The temporary
   gettext build package is not part of the runtime package manifest.
-- Availability of the expected runtime executables (`php`, `php-fpm`, `nginx`,
-  `runsvdir`, `curl` and `envsubst`).
+- Availability of the expected runtime executables (`php`, `php-fpm`,
+  `nginx`, `runsvdir`, `curl` and `envsubst`).
 - Effective environment-driven INI settings, timezone, OPcache/JIT and
   `expose_php`; the test verifies custom-router substitution and that NGINX
   variables such as `$uri` and `$is_args` survive `envsubst`.
@@ -45,8 +53,9 @@ not inferred from the Dockerfile's package pin.
   worker environment, process limits and worker output configuration.
 - `nobody` execution, writable runtime directories, runit/NGINX/FPM process
   presence, startup-script ordering and failure handling, and SIGTERM shutdown.
-- Runtime execution on all published platforms (386, amd64, arm/v7, arm64,
-  ppc64le and s390x), plus vulnerability scans of the published baseline image.
+- Runtime execution on all six supported platforms:
+  `linux/386`, `linux/amd64`, `linux/arm/v7`, `linux/arm64`,
+  `linux/ppc64le` and `linux/s390x`.
 
 ## Known issue discovered during baseline testing
 
@@ -59,12 +68,23 @@ router must be corrected and re-tested before relying on that configuration.
 
 ## Reusing the suite after migration
 
-Run the same Compose project and `run_tests.sh` against the migrated image.
-Only set explicit expectation variables for genuine version or path changes,
-for example `EXPECTED_PHP_VERSION` or a future documented config-path variable.
-Do not fork the assertions or weaken the contract for the migrated image.
+Run the same Compose project and `run_tests.sh` against the image built from
+the candidate source for each architecture. Only set explicit expectation
+variables for genuine version or path changes, for example
+`EXPECTED_PHP_VERSION` or a future documented config-path variable. Do not
+fork the assertions or weaken the contract for the migrated image.
 
 The baseline is accepted only when the runtime test job, startup-failure check
-and shutdown check pass against the unchanged APK-based artifact. Record the
-published image digest with those results so the migration comparison is
-reproducible.
+and shutdown check pass against the PR-built candidate on all six platforms.
+Record the candidate image ID and platform with those results so the migration
+comparison is reproducible.
+
+## Published image tag validation
+
+Validation of the published `:dev` and `:latest` tags is a separate
+post-publication concern. The existing `build.yml` / `nightly.yml` publishing
+lifecycle remains authoritative for which workflow publishes each tag;
+published-tag validation should pull and test the resulting registry artifact,
+not change the PR candidate test path described above. The separate follow-up
+for post-publication tag validation is tracked in
+[Issue #411](https://github.com/jimsihk/alpine-php-nginx/issues/411).
