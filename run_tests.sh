@@ -47,6 +47,39 @@ for module in mysqli pgsql openssl curl soap xml fileinfo phar intl dom xmlreade
     if printf '%s\n' "$CLI_MODULES" | grep -Fxiq -- "$module"; then pass "CLI extension: $module"; else fail "CLI extension: $module" 'module not loaded'; fi
 done
 check_equal 'CLI runtime user is nobody' "$(id -un)" 'nobody'
+# Assert the effective CLI INI values independently from the FPM values reported below.
+# CLI and FPM load the same environment-substituted custom.ini, but their SAPI-specific
+# defaults (and OPcache CLI settings) can differ.
+cli_ini() { php -r 'echo ini_get($argv[1]);' "$1"; }
+check_equal 'CLI timezone substitution' "$(cli_ini date.timezone)" "$EXPECTED_TIMEZONE"
+check_equal 'CLI URL fopen setting' "$(cli_ini allow_url_fopen)" '1'
+check_disabled 'CLI URL include disabled' "$(cli_ini allow_url_include)"
+check_disabled 'CLI display_errors disabled' "$(cli_ini display_errors)"
+check_equal 'CLI file_uploads setting' "$(cli_ini file_uploads)" '1'
+check_equal 'CLI max_execution_time setting' "$(cli_ini max_execution_time)" '0'
+check_equal 'CLI max_input_time setting' "$(cli_ini max_input_time)" '-1'
+check_equal 'CLI max_input_vars setting' "$(cli_ini max_input_vars)" '1000'
+check_equal 'CLI memory_limit substitution' "$(cli_ini memory_limit)" "$EXPECTED_MEMORY_LIMIT"
+check_equal 'CLI post_max_size setting' "$(cli_ini post_max_size)" '8M'
+check_equal 'CLI upload_max_filesize setting' "$(cli_ini upload_max_filesize)" '2M'
+check_equal 'CLI zlib output compression setting' "$(cli_ini zlib.output_compression)" '1'
+check_disabled 'CLI expose_php disabled' "$(cli_ini expose_php)"
+check_equal 'CLI OPcache enabled' "$(cli_ini opcache.enable)" '1'
+check_equal 'CLI OPcache CLI enabled' "$(cli_ini opcache.enable_cli)" '1'
+CLI_JIT_BUFFER=$(cli_ini opcache.jit_buffer_size)
+CLI_JIT_MODE=$(cli_ini opcache.jit)
+if [ "$CLI_JIT_BUFFER" = 'false' ] && [ "$CLI_JIT_MODE" = 'false' ]; then
+    # Some supported PHP architectures are built without OPcache JIT support.
+    pass 'CLI JIT directives unavailable on architecture without JIT support'
+elif [ "$CLI_JIT_BUFFER" != 'false' ] && [ "$CLI_JIT_MODE" != 'false' ]; then
+    check_equal 'CLI JIT buffer setting' "$CLI_JIT_BUFFER" '0'
+    check_equal 'CLI JIT mode configuration' "$CLI_JIT_MODE" '1235'
+else
+    fail 'CLI JIT directives are consistently available' "buffer='$CLI_JIT_BUFFER', mode='$CLI_JIT_MODE'"
+fi
+check_equal 'CLI OPcache memory setting' "$(cli_ini opcache.memory_consumption)" '128'
+check_equal 'CLI OPcache interned strings setting' "$(cli_ini opcache.interned_strings_buffer)" '16'
+check_equal 'CLI OPcache max files setting' "$(cli_ini opcache.max_accelerated_files)" '15000'
 printf '\n--- Explicit Dockerfile APK package assertions ---\n' | tee -a "$REPORT"
 # Keep this manifest aligned with every package named in the Dockerfile apk add command.
 REQUIRED_APK_PACKAGES='php84 php84-fpm php84-opcache php84-pecl-apcu php84-pecl-memcached php84-pecl-redis php84-mysqli php84-pgsql php84-openssl php84-curl php84-soap php84-xml php84-fileinfo php84-phar php84-intl php84-dom php84-xmlreader php84-ctype php84-session php84-iconv php84-tokenizer php84-zip php84-simplexml php84-mbstring php84-gd php84-sodium php84-exif libssl3 nginx runit curl gnu-libiconv'
