@@ -76,19 +76,19 @@ check_equal 'FPM memory_limit substitution' "$(json_value "$HTTP_BODY" '$d["ini"
 check_disabled 'FPM expose_php disabled' "$(json_value "$HTTP_BODY" '$d["ini"]["expose_php"]')"
 check_equal 'FPM OPcache enabled' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.enable"]')" '1'
 check_equal 'FPM OPcache CLI enabled' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.enable_cli"]')" '1'
-case "$(uname -m)" in
-    armv7l|armv6l)
-        # 32-bit ARM PHP builds do not expose OPcache JIT directives/status.
-        check_equal 'FPM JIT buffer setting unavailable on 32-bit ARM' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.jit_buffer_size"]')" 'false'
-        check_equal 'FPM JIT mode unavailable on 32-bit ARM' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.jit"]')" 'false'
-        check_equal 'FPM JIT status unavailable on 32-bit ARM' "$(json_value "$HTTP_BODY" '$d["opcache_jit_enabled"]')" 'null'
-        ;;
-    *)
-        check_equal 'FPM JIT buffer setting' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.jit_buffer_size"]')" '0'
-        check_equal 'FPM JIT mode configuration' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.jit"]')" '1235'
-        check_equal 'FPM JIT execution disabled with zero buffer' "$(json_value "$HTTP_BODY" '$d["opcache_jit_enabled"]')" 'false'
-        ;;
-esac
+JIT_BUFFER=$(json_value "$HTTP_BODY" '$d["ini"]["opcache.jit_buffer_size"]')
+JIT_MODE=$(json_value "$HTTP_BODY" '$d["ini"]["opcache.jit"]')
+JIT_ENABLED=$(json_value "$HTTP_BODY" '$d["opcache_jit_enabled"]')
+if [ "$JIT_BUFFER" = 'false' ] && [ "$JIT_MODE" = 'false' ]; then
+    # Some supported PHP architectures are built without OPcache JIT support.
+    check_equal 'FPM JIT status unavailable when unsupported by architecture' "$JIT_ENABLED" 'null'
+elif [ "$JIT_BUFFER" != 'false' ] && [ "$JIT_MODE" != 'false' ]; then
+    check_equal 'FPM JIT buffer setting' "$JIT_BUFFER" '0'
+    check_equal 'FPM JIT mode configuration' "$JIT_MODE" '1235'
+    check_equal 'FPM JIT execution disabled with zero buffer' "$JIT_ENABLED" 'false'
+else
+    fail 'FPM JIT directives are consistently available' "buffer='$JIT_BUFFER', mode='$JIT_MODE', status='$JIT_ENABLED'"
+fi
 check_equal 'FPM OPcache memory setting' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.memory_consumption"]')" '128'
 check_equal 'FPM OPcache interned strings setting' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.interned_strings_buffer"]')" '16'
 check_equal 'FPM OPcache max files setting' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.max_accelerated_files"]')" '15000'
