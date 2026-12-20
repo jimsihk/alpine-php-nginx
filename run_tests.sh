@@ -87,6 +87,39 @@ if grep -qi '^Content-Encoding: gzip' "$HTTP_HEADERS"; then pass 'NGINX gzip com
 curl --silent --show-error --output "$HTTP_BODY" "$APP_URL/contract.php?check=runtime"
 printf '\nFPM runtime inventory and effective configuration:\n' | tee -a "$REPORT"
 cat "$HTTP_BODY" | tee -a "$REPORT"
+printf '\n--- PHP CLI configuration assertions ---\n' | tee -a "$REPORT"
+# Read CLI INI values from the application container through the runtime fixture.
+# This avoids accidentally testing the separate test-runner container's PHP config.
+cli_ini() { json_value "$HTTP_BODY" "\$d['cli_ini']['$1']"; }
+check_equal 'CLI timezone substitution' "$(cli_ini 'date.timezone')" "$EXPECTED_TIMEZONE"
+check_equal 'CLI URL fopen setting' "$(cli_ini 'allow_url_fopen')" '1'
+check_disabled 'CLI URL include disabled' "$(cli_ini 'allow_url_include')"
+check_disabled 'CLI display_errors disabled' "$(cli_ini 'display_errors')"
+check_equal 'CLI file_uploads setting' "$(cli_ini 'file_uploads')" '1'
+check_equal 'CLI max_execution_time setting' "$(cli_ini 'max_execution_time')" '0'
+check_equal 'CLI max_input_time setting' "$(cli_ini 'max_input_time')" '-1'
+check_equal 'CLI max_input_vars setting' "$(cli_ini 'max_input_vars')" '1000'
+check_equal 'CLI memory_limit substitution' "$(cli_ini 'memory_limit')" "$EXPECTED_MEMORY_LIMIT"
+check_equal 'CLI post_max_size setting' "$(cli_ini 'post_max_size')" '8M'
+check_equal 'CLI upload_max_filesize setting' "$(cli_ini 'upload_max_filesize')" '2M'
+check_equal 'CLI zlib output compression setting' "$(cli_ini 'zlib.output_compression')" '1'
+check_disabled 'CLI expose_php disabled' "$(cli_ini 'expose_php')"
+check_equal 'CLI OPcache enabled' "$(cli_ini 'opcache.enable')" '1'
+check_equal 'CLI OPcache CLI enabled' "$(cli_ini 'opcache.enable_cli')" '1'
+CLI_JIT_BUFFER=$(cli_ini 'opcache.jit_buffer_size')
+CLI_JIT_MODE=$(cli_ini 'opcache.jit')
+if [ "$CLI_JIT_BUFFER" = 'false' ] && [ "$CLI_JIT_MODE" = 'false' ]; then
+    # Some supported PHP architectures are built without OPcache JIT support.
+    pass 'CLI JIT directives unavailable on architecture without JIT support'
+elif [ "$CLI_JIT_BUFFER" != 'false' ] && [ "$CLI_JIT_MODE" != 'false' ]; then
+    check_equal 'CLI JIT buffer setting' "$CLI_JIT_BUFFER" '0'
+    check_equal 'CLI JIT mode configuration' "$CLI_JIT_MODE" '1235'
+else
+    fail 'CLI JIT directives are consistently available' "buffer='$CLI_JIT_BUFFER', mode='$CLI_JIT_MODE'"
+fi
+check_equal 'CLI OPcache memory setting' "$(cli_ini 'opcache.memory_consumption')" '128'
+check_equal 'CLI OPcache interned strings setting' "$(cli_ini 'opcache.interned_strings_buffer')" '16'
+check_equal 'CLI OPcache max files setting' "$(cli_ini 'opcache.max_accelerated_files')" '15000'
 FPM_VERSION=$(json_value "$HTTP_BODY" '$d["php_version"]')
 check_contains 'FPM PHP version' "$FPM_VERSION" "$EXPECTED_PHP_VERSION"
 check_equal 'FPM SAPI' "$(json_value "$HTTP_BODY" '$d["sapi"]')" 'fpm-fcgi'
