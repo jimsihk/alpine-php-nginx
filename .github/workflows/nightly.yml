@@ -115,7 +115,7 @@ jobs:
           done
 
   renovate-check:
-    if: ${{ needs.build-container.result == 'failure' }}
+    if: ${{ always() && needs.build-container.result == 'failure' }}
     needs: [build-container]
     permissions:
       issues: write
