@@ -51,45 +51,68 @@ RUN set -eux; \
     rm -rf /var/cache/apk/*; \
     rm /etc/nginx/http.d/default.conf
 
-# Build the extensions that are not already provided by the official PHP image.
-# The official image already supplies curl, iconv (GNU libiconv), mbstring,
-# openssl, sodium, XML core modules, mysqlnd and OPcache.
+# Probe the actual base-image module list and compile only missing extensions.
+# This avoids rebuilding modules that a future official PHP base may already provide.
 RUN set -eux; \
-    apk add --no-cache --virtual .build-deps \
-        $PHPIZE_DEPS \
-        coreutils \
-        cyrus-sasl-dev \
-        freetype-dev \
-        icu-dev \
-        libjpeg-turbo-dev \
-        libmemcached-dev \
-        libpng-dev \
-        libxml2-dev \
-        libzip-dev \
-        postgresql-dev \
-        zlib-dev; \
-    docker-php-ext-configure gd --with-freetype --with-jpeg; \
-    docker-php-ext-install -j"$(nproc)" exif gd intl mysqli pgsql soap zip; \
-    pecl install "apcu-${PHP_PECL_APCU_VERSION}"; \
-    docker-php-ext-enable apcu; \
-    pecl install "igbinary-${PHP_PECL_IGBINARY_VERSION}"; \
-    docker-php-ext-enable igbinary; \
-    pecl install "msgpack-${PHP_PECL_MSGPACK_VERSION}"; \
-    docker-php-ext-enable msgpack; \
-    pecl install "memcached-${PHP_PECL_MEMCACHED_VERSION}"; \
-    docker-php-ext-enable memcached; \
-    pecl install "redis-${PHP_PECL_REDIS_VERSION}"; \
-    docker-php-ext-enable redis; \
-    rm -rf /tmp/pear ~/.pearrc; \
-    runDeps="$( \
-        scanelf --needed --nobanner --format '%n#p' --recursive /usr/local \
-            | tr ',' '\n' \
-            | sort -u \
-            | awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }' \
-    )"; \
-    apk add --no-cache $runDeps; \
-    apk del .build-deps; \
-    rm -rf /var/cache/apk/*
+    php_extension_loaded() { php -m | grep -iqx "$1"; }; \
+    missing_core=""; \
+    for extension in exif gd intl mysqli pgsql soap zip; do \
+        if php_extension_loaded "$extension"; then \
+            echo "Skipping bundled PHP extension: $extension"; \
+        else \
+            missing_core="$missing_core $extension"; \
+        fi; \
+    done; \
+    missing_pecl=""; \
+    for extension in apcu igbinary msgpack memcached redis; do \
+        if php_extension_loaded "$extension"; then \
+            echo "Skipping bundled PECL extension: $extension"; \
+        else \
+            missing_pecl="$missing_pecl $extension"; \
+        fi; \
+    done; \
+    if [ -n "$missing_core$missing_pecl" ]; then \
+        apk add --no-cache --virtual .build-deps \
+            $PHPIZE_DEPS \
+            coreutils \
+            cyrus-sasl-dev \
+            freetype-dev \
+            icu-dev \
+            libjpeg-turbo-dev \
+            libmemcached-dev \
+            libpng-dev \
+            libxml2-dev \
+            libzip-dev \
+            postgresql-dev \
+            zlib-dev; \
+        case " $missing_core " in *" gd "*) docker-php-ext-configure gd --with-freetype --with-jpeg ;; esac; \
+        if [ -n "$missing_core" ]; then \
+            docker-php-ext-install -j"$(nproc)" $missing_core; \
+        fi; \
+        for extension in $missing_pecl; do \
+            case "$extension" in \
+                apcu) version="$PHP_PECL_APCU_VERSION" ;; \
+                igbinary) version="$PHP_PECL_IGBINARY_VERSION" ;; \
+                msgpack) version="$PHP_PECL_MSGPACK_VERSION" ;; \
+                memcached) version="$PHP_PECL_MEMCACHED_VERSION" ;; \
+                redis) version="$PHP_PECL_REDIS_VERSION" ;; \
+            esac; \
+            pecl install "$extension-$version"; \
+            docker-php-ext-enable "$extension"; \
+        done; \
+        rm -rf /tmp/pear ~/.pearrc; \
+        runDeps="$( \
+            scanelf --needed --nobanner --format '%n#p' --recursive /usr/local \
+                | tr ',' '\n' \
+                | sort -u \
+                | awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }' \
+        )"; \
+        apk add --no-cache $runDeps; \
+        apk del .build-deps; \
+        rm -rf /var/cache/apk/*; \
+    else \
+        echo "All required PHP extensions are already provided by the base image; skipping compilation."; \
+    fi
 
 # Add NGINX, service and application configuration.
 COPY --chown=nobody rootfs/ /
