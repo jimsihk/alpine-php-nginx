@@ -11,16 +11,57 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  resolve-baseline:
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.resolve.outputs.digest }}
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Resolve immutable published baseline digest
+        id: resolve
+        run: |
+          set -eu
+          image="docker.io/${IMAGE_NAME}:dev"
+          digest="$(docker buildx imagetools inspect "$image" | awk '/^Digest:/ { print $2; exit }')"
+          case "$digest" in sha256:*) ;; *) echo "Could not resolve a manifest digest for $image"; exit 1 ;; esac
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Pinned regression baseline: docker.io/${IMAGE_NAME}@$digest" >> "$GITHUB_STEP_SUMMARY"
+
   runtime-regression:
+    needs: resolve-baseline
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-latest
-            platforms: ["linux/386", "linux/amd64", "linux/ppc64le", "linux/s390x"]
-          - runner: ubuntu-24.04-arm
-            platforms: ["linux/arm/v7", "linux/arm64"]
+          - id: 386
+            runner: ubuntu-latest
+            platform: linux/386
+            qemu: true
+          - id: amd64
+            runner: ubuntu-latest
+            platform: linux/amd64
+            qemu: false
+          - id: ppc64le
+            runner: ubuntu-latest
+            platform: linux/ppc64le
+            qemu: true
+          - id: s390x
+            runner: ubuntu-latest
+            platform: linux/s390x
+            qemu: true
+          - id: arm-v7
+            runner: ubuntu-24.04-arm
+            platform: linux/arm/v7
+            qemu: true
+          - id: arm64
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            qemu: false
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
@@ -29,89 +70,143 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up QEMU
+        if: matrix.qemu
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           image: tonistiigi/binfmt:latest
           platforms: all
 
-      - name: Run regression suite on published architectures (${{ matrix.runner }})
+      - name: Run regression suite on pinned baseline (${{ matrix.platform }})
+        env:
+          TEST_IMAGE_NAME: docker.io/${{ env.IMAGE_NAME }}@${{ needs.resolve-baseline.outputs.digest }}
+          TEST_PLATFORM: ${{ matrix.platform }}
+          TEST_COMMIT_SHA: baseline@${{ needs.resolve-baseline.outputs.digest }}
         run: |
           set -eu
-          export TEST_IMAGE_NAME=${{ env.IMAGE_NAME }}:dev
-          export TEST_COMMIT_SHA='published dev image; see per-platform digest below'
-          for platform in ${{ join(matrix.platforms, ' ') }}; do
-            echo "## Regression baseline: $platform" >> "$GITHUB_STEP_SUMMARY"
-            export TEST_PLATFORM="$platform"
-            docker compose --file docker-compose.test.yml down --remove-orphans
-            docker pull --platform "$platform" "$TEST_IMAGE_NAME"
-            docker compose --file docker-compose.test.yml up --exit-code-from sut -t 10
+          echo "## Regression baseline: $TEST_PLATFORM" >> "$GITHUB_STEP_SUMMARY"
+          docker compose --file docker-compose.test.yml down --remove-orphans
+          docker pull --platform "$TEST_PLATFORM" "$TEST_IMAGE_NAME"
+          docker compose --file docker-compose.test.yml up --exit-code-from sut -t 10
 
-            app_id="$(docker compose --file docker-compose.test.yml ps --all --quiet app)"
-            test -n "$app_id"
-            state="$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}' "$app_id")"
-            echo "App container state ($platform): $state"
-            case "$state" in "exited 0 false"|"exited 143 false") ;; *) echo "Unexpected app shutdown state: $state"; exit 1 ;; esac
+          app_id="$(docker compose --file docker-compose.test.yml ps --all --quiet app)"
+          test -n "$app_id"
+          state="$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}' "$app_id")"
+          echo "App container state ($TEST_PLATFORM): $state"
+          case "$state" in "exited 0 false"|"exited 143 false") ;; *) echo "Unexpected app shutdown state: $state"; exit 1 ;; esac
 
-            platform_name="$(printf '%s' "$platform" | tr '/:' '__')"
-            docker compose --file docker-compose.test.yml logs app | tee "/tmp/app-$platform_name.log"
-            grep -q 'shutting down container' "/tmp/app-$platform_name.log"
-            grep -q 'ok: down: nginx' "/tmp/app-$platform_name.log"
-            grep -q 'ok: down: php' "/tmp/app-$platform_name.log"
+          docker compose --file docker-compose.test.yml logs app | tee "/tmp/app-${{ matrix.id }}.log"
+          grep -q 'shutting down container' "/tmp/app-${{ matrix.id }}.log"
+          grep -q 'ok: down: nginx' "/tmp/app-${{ matrix.id }}.log"
+          grep -q 'ok: down: php' "/tmp/app-${{ matrix.id }}.log"
 
-            set +e
-            docker compose --file docker-compose.test.yml --profile contract-negative run --no-deps init-failure
-            init_failure_status=$?
-            set -e
-            test "$init_failure_status" -eq 23
-            echo "Startup failure contract passed ($platform; expected exit code 23)."
+          set +e
+          docker compose --file docker-compose.test.yml --profile contract-negative run --no-deps init-failure
+          init_failure_status=$?
+          set -e
+          test "$init_failure_status" -eq 23
+          echo "Startup failure contract passed ($TEST_PLATFORM; expected exit code 23)."
 
-            docker image inspect "$TEST_IMAGE_NAME" --format 'Image ID: {{.Id}}; Repo digests: {{json .RepoDigests}}; Created: {{.Created}}; Size bytes: {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
-            docker compose --file docker-compose.test.yml down --remove-orphans
-          done
+          docker image inspect "$TEST_IMAGE_NAME" --format 'Image ID: {{.Id}}; Repo digests: {{json .RepoDigests}}; Created: {{.Created}}; Size bytes: {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
+          docker compose --file docker-compose.test.yml down --remove-orphans
 
-  build-and-test-pr:
-    needs: runtime-regression
-    if: always()
-    runs-on: ubuntu-latest
+  build-and-scan:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: 386
+            runner: ubuntu-latest
+            platform: linux/386
+            qemu: true
+          - id: amd64
+            runner: ubuntu-latest
+            platform: linux/amd64
+            qemu: false
+          - id: ppc64le
+            runner: ubuntu-latest
+            platform: linux/ppc64le
+            qemu: true
+          - id: s390x
+            runner: ubuntu-latest
+            platform: linux/s390x
+            qemu: true
+          - id: arm-v7
+            runner: ubuntu-24.04-arm
+            platform: linux/arm/v7
+            qemu: true
+          - id: arm64
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            qemu: false
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     steps:
-      - name: Require all architecture regression jobs to pass
-        if: needs.runtime-regression.result != 'success'
-        run: |
-          echo "Architecture regression matrix result: ${{ needs.runtime-regression.result }}"
-          exit 1
-
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Run Trivy vulnerability scanner for baseline image
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      - name: Set up QEMU
+        if: matrix.qemu
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
-          image-ref: 'docker.io/${{ env.IMAGE_NAME }}:dev'
-          format: 'table'
-          severity: 'CRITICAL,HIGH'
-          exit-code: 0
-        env:
-          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
-
-      - name: Run the Anchore scan action for baseline image
-        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
-        id: anchore-scan-pr
-        with:
-          image: 'docker.io/${{ env.IMAGE_NAME }}:dev'
-          output-format: table
-          fail-build: false
+          image: tonistiigi/binfmt:latest
+          platforms: all
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Try build multi-arch from source
+      - name: Build PR source image for ${{ matrix.platform }}
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
-          tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
-          platforms: ${{ vars.CONTAINER_ARCH }}
+          load: true
+          tags: ${{ env.IMAGE_NAME }}:pr-${{ github.sha }}-${{ matrix.id }}
+          platforms: ${{ matrix.platform }}
           provenance: false
+
+      - name: Record exact image being scanned
+        env:
+          SCAN_IMAGE: ${{ env.IMAGE_NAME }}:pr-${{ github.sha }}-${{ matrix.id }}
+        run: |
+          set -eu
+          docker image inspect "$SCAN_IMAGE" --format 'Image ID: {{.Id}}; OS/Architecture: {{.Os}}/{{.Architecture}}; Created: {{.Created}}' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Run Trivy vulnerability scanner on PR image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE_NAME }}:pr-${{ github.sha }}-${{ matrix.id }}
+          format: table
+          severity: CRITICAL,HIGH
+          exit-code: 0
+        env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
+
+      - name: Run Anchore scan on PR image
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        id: anchore-scan-pr
+        with:
+          image: ${{ env.IMAGE_NAME }}:pr-${{ github.sha }}-${{ matrix.id }}
+          output-format: table
+          fail-build: false
+
+  build-and-test-pr:
+    needs: [resolve-baseline, runtime-regression, build-and-scan]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require baseline resolution, regression, build and scans to pass
+        if: >-
+          needs.resolve-baseline.result != 'success' ||
+          needs.runtime-regression.result != 'success' ||
+          needs.build-and-scan.result != 'success'
+        run: |
+          echo "Baseline resolution: ${{ needs.resolve-baseline.result }}"
+          echo "Architecture regression matrix: ${{ needs.runtime-regression.result }}"
+          echo "PR build-and-scan matrix: ${{ needs.build-and-scan.result }}"
+          exit 1
+
+      - name: Confirm all PR checks passed
+        run: echo "All architecture regression tests, PR image builds, Trivy scans and Anchore scans passed."
