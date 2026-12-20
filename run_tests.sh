@@ -77,7 +77,7 @@ check_disabled 'FPM expose_php disabled' "$(json_value "$HTTP_BODY" '$d["ini"]["
 check_equal 'FPM OPcache enabled' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.enable"]')" '1'
 check_equal 'FPM OPcache CLI enabled' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.enable_cli"]')" '1'
 check_equal 'FPM JIT buffer setting' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.jit_buffer_size"]')" '0'
-check_equal 'FPM JIT mode setting' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.jit"]')" '1235'
+check_equal 'FPM JIT remains disabled with zero buffer' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.jit"]')" 'false'
 check_equal 'FPM OPcache memory setting' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.memory_consumption"]')" '128'
 check_equal 'FPM OPcache interned strings setting' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.interned_strings_buffer"]')" '16'
 check_equal 'FPM OPcache max files setting' "$(json_value "$HTTP_BODY" '$d["ini"]["opcache.max_accelerated_files"]')" '15000'
