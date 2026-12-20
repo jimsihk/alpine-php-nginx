@@ -114,20 +114,11 @@ jobs:
             done
           done
 
-  # Trigger renovate checking in caae RenovateBot is throttled
   renovate-check:
     permissions:
       issues: write
-    runs-on: ubuntu-latest
-    steps:
-      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
-        with:
-          egress-policy: audit
-
-      - name: Check for dependency update
-        if: ${{ needs.build-container.result == 'failure' }}
-        uses: Jolg42/action-renovate-checkbox@5f9c565df24ca99f9f38ecca824de2b43c6c1602 # 1.0.0
-        with:
-          master-issue-id: ${{ vars.RENOVATE_ISSUE_ID }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    uses: ./.github/workflows/refresh-renovate.yml
+    with:
+      issue-number: ${{ vars.RENOVATE_ISSUE_ID }}
+    secrets:
+      github-token: ${{ secrets.GITHUB_TOKEN }}
