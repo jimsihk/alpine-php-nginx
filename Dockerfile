@@ -143,4 +143,7 @@ EXPOSE 8080
 # Let runit start NGINX & PHP-FPM through the repository's custom entrypoint.
 ENTRYPOINT [ "/bin/docker-entrypoint.sh" ]
 
+# Preserve the previous Alpine image's SIGTERM stop contract; runit handles service shutdown.
+STOPSIGNAL SIGTERM
+
 HEALTHCHECK --timeout=10s CMD curl --silent --fail http://127.0.0.1:8080/fpm-ping || exit 1
