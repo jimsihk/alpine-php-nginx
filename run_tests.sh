@@ -47,7 +47,6 @@ for module in mysqli pgsql openssl curl soap xml fileinfo phar intl dom xmlreade
     if printf '%s\n' "$CLI_MODULES" | grep -Fxiq -- "$module"; then pass "CLI extension: $module"; else fail "CLI extension: $module" 'module not loaded'; fi
 done
 check_equal 'CLI runtime user is nobody' "$(id -un)" 'nobody'
-printf '\\n--- PHP CLI configuration assertions ---\\n' | tee -a "$REPORT"
 printf '\n--- Explicit Dockerfile APK package assertions ---\n' | tee -a "$REPORT"
 # Keep this manifest aligned with every package named in the Dockerfile apk add command.
 REQUIRED_APK_PACKAGES='php84 php84-fpm php84-opcache php84-pecl-apcu php84-pecl-memcached php84-pecl-redis php84-mysqli php84-pgsql php84-openssl php84-curl php84-soap php84-xml php84-fileinfo php84-phar php84-intl php84-dom php84-xmlreader php84-ctype php84-session php84-iconv php84-tokenizer php84-zip php84-simplexml php84-mbstring php84-gd php84-sodium php84-exif libssl3 nginx runit curl gnu-libiconv'
@@ -88,10 +87,9 @@ if grep -qi '^Content-Encoding: gzip' "$HTTP_HEADERS"; then pass 'NGINX gzip com
 curl --silent --show-error --output "$HTTP_BODY" "$APP_URL/contract.php?check=runtime"
 printf '\nFPM runtime inventory and effective configuration:\n' | tee -a "$REPORT"
 cat "$HTTP_BODY" | tee -a "$REPORT"
-printf '\\n--- PHP CLI configuration assertions ---\\n' | tee -a "$REPORT"
 # The CLI probe runs inside the application container so it sees the same
 # environment-substituted configuration as the FPM process under test.
-cli_ini() { json_value "$HTTP_BODY" "\\$d[\\\"cli_ini\\\"][\\\"$1\\\"]"; }
+cli_ini() { json_value "$HTTP_BODY" "\$d['cli_ini']['$1']"; }
 check_equal 'CLI timezone substitution' "$(cli_ini 'date.timezone')" "$EXPECTED_TIMEZONE"
 check_equal 'CLI URL fopen setting' "$(cli_ini 'allow_url_fopen')" '1'
 check_disabled 'CLI URL include disabled' "$(cli_ini 'allow_url_include')"
