@@ -43,9 +43,27 @@ printf '\n--- PHP CLI assertions ---\n' | tee -a "$REPORT"
 CLI_VERSION=$(php -r 'echo PHP_VERSION;')
 check_contains 'CLI PHP version' "$CLI_VERSION" "$EXPECTED_PHP_VERSION"
 CLI_MODULES=$(php -m | tr '[:upper:]' '[:lower:]')
-REQUIRED_MODULES='mysqli pgsql openssl curl soap xml fileinfo phar intl dom xmlreader ctype session iconv tokenizer zip simplexml mbstring gd sodium exif apcu memcached redis'
-for module in $REQUIRED_MODULES; do check_contains "CLI extension: $module" "$CLI_MODULES" "$module"; done
+REQUIRED_MODULES='mysqli pgsql openssl curl soap xml fileinfo phar intl dom xmlreader ctype session iconv tokenizer zip simplexml mbstring gd sodium exif apcu memcached redis zend opcache'
+for module in $REQUIRED_MODULES; do
+    if printf '%s\\n' "$CLI_MODULES" | grep -Fxiq -- "$module"; then pass "CLI extension: $module"; else fail "CLI extension: $module" 'module not loaded'; fi
+done
 check_equal 'CLI runtime user is nobody' "$(id -un)" 'nobody'
+printf '\\n--- Explicit Dockerfile APK package assertions ---\\n' | tee -a "$REPORT"
+# Keep this manifest aligned with every package named in the Dockerfile apk add command.
+REQUIRED_APK_PACKAGES='php84 php84-fpm php84-opcache php84-pecl-apcu php84-pecl-memcached php84-pecl-redis php84-mysqli php84-pgsql php84-openssl php84-curl php84-soap php84-xml php84-fileinfo php84-phar php84-intl php84-dom php84-xmlreader php84-ctype php84-session php84-iconv php84-tokenizer php84-zip php84-simplexml php84-mbstring php84-gd php84-sodium php84-exif libssl3 nginx runit curl gnu-libiconv'
+printf 'Installed APK package inventory:\\n' | tee -a "$REPORT"
+apk info -v | sort | tee -a "$REPORT"
+for package in $REQUIRED_APK_PACKAGES; do
+    if apk info -e "$package" >/dev/null 2>&1; then
+        installed=$(apk info -v "$package" | head -n 1)
+        pass "APK package installed: $installed"
+    else
+        fail "APK package installed: $package" 'explicit Dockerfile package is missing'
+    fi
+done
+for executable in php php-fpm nginx runsvdir curl envsubst; do
+    if command -v "$executable" >/dev/null 2>&1; then pass "Runtime executable available: $executable"; else fail "Runtime executable available: $executable" 'command not found'; fi
+done
 printf '\n--- HTTP and FPM assertions ---\n' | tee -a "$REPORT"
 HTTP_HEADERS=/tmp/contract-headers.txt
 HTTP_BODY=/tmp/contract-body.txt
