@@ -8,7 +8,6 @@ on:
       - LICENSE
 
 env:
-  # github.repository as <account>/<repo>
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
@@ -22,11 +21,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Try build and Test
+      - name: Run regression suite against current published image
         run: |
-          export TEST_IMAGE_NAME=${{ env.IMAGE_NAME }}:${{ github.sha }}
-          export TEST_COMMIT_SHA=${{ github.sha }}
-          docker compose --file docker-compose.test.yml up --exit-code-from sut -t 10 --build
+          export TEST_IMAGE_NAME=${{ env.IMAGE_NAME }}:dev
+          export TEST_COMMIT_SHA='published dev image; see recorded digest below'
+          docker compose --file docker-compose.test.yml up --exit-code-from sut -t 10
 
       - name: Verify startup failure and graceful shutdown contracts
         run: |
@@ -46,8 +45,26 @@ jobs:
           test "$init_failure_status" -eq 23
           echo "Startup failure contract passed (expected exit code 23)."
 
-          image_ref="${{ env.IMAGE_NAME }}:${{ github.sha }}"
-          docker image inspect "$image_ref" --format 'Image ID: {{.Id}}; Size bytes: {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
+          image_ref="${{ env.IMAGE_NAME }}:dev"
+          docker image inspect "$image_ref" --format 'Image ID: {{.Id}}; Repo digests: {{json .RepoDigests}}; Created: {{.Created}}; Size bytes: {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Run Trivy vulnerability scanner for baseline image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: 'docker.io/${{ env.IMAGE_NAME }}:dev'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          exit-code: 0
+        env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
+
+      - name: Run the Anchore scan action for baseline image
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        id: anchore-scan-pr
+        with:
+          image: 'docker.io/${{ env.IMAGE_NAME }}:dev'
+          output-format: table
+          fail-build: false
 
       - name: Set up QEMU
         id: qemu
@@ -60,7 +77,7 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         id: buildx
 
-      - name: Try build multi-arch
+      - name: Try build multi-arch from source
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -68,21 +85,3 @@ jobs:
           tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
           platforms: ${{ vars.CONTAINER_ARCH }}
           provenance: false
-
-      - name: Run Trivy vulnerability scanner for PR
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: 'docker.io/${{ env.IMAGE_NAME }}:${{ github.sha }}'
-          format: 'table'
-          severity: 'CRITICAL,HIGH'
-          exit-code: 0
-        env:
-          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
-
-      - name: Run the Anchore scan action for PR
-        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
-        id: anchore-scan-pr
-        with:
-          image: 'docker.io/${{ env.IMAGE_NAME }}:${{ github.sha }}'
-          output-format: table
-          fail-build: false

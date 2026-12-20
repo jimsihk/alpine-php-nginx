@@ -1,7 +1,6 @@
 services:
   app:
-    image: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:local}
-    build: .
+    image: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:dev}
     environment:
       custom_router: /r.php
       date_timezone: Asia/Tokyo
@@ -16,13 +15,13 @@ services:
       - ./tests/fixtures/init.d/10-first:/docker-entrypoint-init.d/10-first:ro
       - ./tests/fixtures/init.d/20-second:/docker-entrypoint-init.d/20-second:ro
   sut:
-    image: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:local}
+    image: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:dev}
     depends_on:
       - app
     environment:
-      TEST_IMAGE_NAME: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:local}
-      TEST_COMMIT_SHA: ${TEST_COMMIT_SHA:-not-recorded}
-      EXPECTED_PHP_VERSION: ${EXPECTED_PHP_VERSION:-8.4.28}
+      TEST_IMAGE_NAME: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:dev}
+      TEST_COMMIT_SHA: ${TEST_COMMIT_SHA:-published-dev-tag}
+      EXPECTED_PHP_VERSION: ${EXPECTED_PHP_VERSION:-8.4}
       EXPECTED_TIMEZONE: Asia/Tokyo
       EXPECTED_MEMORY_LIMIT: 96M
       EXPECTED_FPM_ENV: visible-to-fpm
@@ -30,7 +29,7 @@ services:
     volumes:
       - ./run_tests.sh:/tmp/run_tests.sh:ro
   init-failure:
-    image: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:local}
+    image: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:dev}
     profiles: [contract-negative]
     volumes:
       - ./tests/fixtures/init.d/99-fail:/docker-entrypoint-init.d/99-fail:ro

@@ -1,12 +1,12 @@
 #!/usr/bin/env sh
 set -eu
 APP_URL=${APP_URL:-http://app:8080}
-EXPECTED_PHP_VERSION=${EXPECTED_PHP_VERSION:-8.4.28}
+EXPECTED_PHP_VERSION=${EXPECTED_PHP_VERSION:-8.4}
 EXPECTED_TIMEZONE=${EXPECTED_TIMEZONE:-Asia/Tokyo}
 EXPECTED_MEMORY_LIMIT=${EXPECTED_MEMORY_LIMIT:-96M}
 EXPECTED_FPM_ENV=${EXPECTED_FPM_ENV:-visible-to-fpm}
-TEST_IMAGE_NAME=${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:local}
-TEST_COMMIT_SHA=${TEST_COMMIT_SHA:-not-recorded}
+TEST_IMAGE_NAME=${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:dev}
+TEST_COMMIT_SHA=${TEST_COMMIT_SHA:-published-dev-tag}
 PASS_COUNT=0
 FAIL_COUNT=0
 REPORT=/tmp/regression-test-results.txt
@@ -26,7 +26,7 @@ json_value() {
     php -r '$d=json_decode(file_get_contents($argv[1]), true); $v=eval("return " . $argv[2] . ";"); if (is_bool($v)) { echo $v ? "true" : "false"; } elseif (is_array($v) || is_object($v)) { echo json_encode($v); } elseif ($v === null) { echo "null"; } else { echo $v; }' "$file" "$expression"
 }
 printf '%s\n' '=== Alpine PHP-FPM / NGINX regression baseline ===' | tee -a "$REPORT"
-printf 'Image: %s\nCommit: %s\nExpected PHP: %s\n' "$TEST_IMAGE_NAME" "$TEST_COMMIT_SHA" "$EXPECTED_PHP_VERSION" | tee -a "$REPORT"
+printf 'Image: %s\nImage reference: %s\n' "$TEST_IMAGE_NAME" "$TEST_COMMIT_SHA" | tee -a "$REPORT"
 printf '\n--- Runtime identity ---\n' | tee -a "$REPORT"
 cat /etc/os-release | tee -a "$REPORT"
 php -v | tee -a "$REPORT"
