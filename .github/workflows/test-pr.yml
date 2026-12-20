@@ -71,8 +71,15 @@ jobs:
 
   build-and-test-pr:
     needs: runtime-regression
+    if: always()
     runs-on: ubuntu-latest
     steps:
+      - name: Require all architecture regression jobs to pass
+        if: needs.runtime-regression.result != 'success'
+        run: |
+          echo "Architecture regression matrix result: ${{ needs.runtime-regression.result }}"
+          exit 1
+
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
