@@ -18,6 +18,7 @@ $extensions = array_map('strtolower', $loadedExtensions);
 sort($extensions);
 $extensionVersions = [];
 foreach ($loadedExtensions as $extension) $extensionVersions[strtolower($extension)] = phpversion($extension) ?: null;
+$opcacheStatus = function_exists('opcache_get_status') ? opcache_get_status(false) : false;
 $nginxConfig = @file_get_contents('/etc/nginx/nginx.conf') ?: '';
 preg_match('/try_files\s+([^;]+);/', $nginxConfig, $tryFilesMatch);
 $check = $_GET['check'] ?? 'runtime';
@@ -28,6 +29,7 @@ if ($check === 'runtime') {
         'sapi' => PHP_SAPI,
         'extensions' => $extensions,
         'extension_versions' => $extensionVersions,
+        'opcache_jit_enabled' => is_array($opcacheStatus) ? ($opcacheStatus['jit']['enabled'] ?? null) : null,
         'ini' => [
             'date.timezone' => ini_get('date.timezone'),
             'allow_url_fopen' => ini_get('allow_url_fopen'),
