@@ -43,8 +43,7 @@ printf '\n--- PHP CLI assertions ---\n' | tee -a "$REPORT"
 CLI_VERSION=$(php -r 'echo PHP_VERSION;')
 check_contains 'CLI PHP version' "$CLI_VERSION" "$EXPECTED_PHP_VERSION"
 CLI_MODULES=$(php -m | tr '[:upper:]' '[:lower:]')
-REQUIRED_MODULES='mysqli pgsql openssl curl soap xml fileinfo phar intl dom xmlreader ctype session iconv tokenizer zip simplexml mbstring gd sodium exif apcu memcached redis zend opcache'
-for module in $REQUIRED_MODULES; do
+for module in mysqli pgsql openssl curl soap xml fileinfo phar intl dom xmlreader ctype session iconv tokenizer zip simplexml mbstring gd sodium exif apcu memcached redis 'zend opcache'; do
     if printf '%s\n' "$CLI_MODULES" | grep -Fxiq -- "$module"; then pass "CLI extension: $module"; else fail "CLI extension: $module" 'module not loaded'; fi
 done
 check_equal 'CLI runtime user is nobody' "$(id -un)" 'nobody'
@@ -91,8 +90,10 @@ cat "$HTTP_BODY" | tee -a "$REPORT"
 FPM_VERSION=$(json_value "$HTTP_BODY" '$d["php_version"]')
 check_contains 'FPM PHP version' "$FPM_VERSION" "$EXPECTED_PHP_VERSION"
 check_equal 'FPM SAPI' "$(json_value "$HTTP_BODY" '$d["sapi"]')" 'fpm-fcgi'
-FPM_MODULES=$(json_value "$HTTP_BODY" '$d["extensions"]')
-for module in $REQUIRED_MODULES; do check_contains "FPM extension: $module" "$FPM_MODULES" "\"$module\""; done
+FPM_MODULES=$(json_value "$HTTP_BODY" '$d["extensions"]' | tr '[:upper:]' '[:lower:]')
+for module in mysqli pgsql openssl curl soap xml fileinfo phar intl dom xmlreader ctype session iconv tokenizer zip simplexml mbstring gd sodium exif apcu memcached redis 'zend opcache'; do
+    check_contains "FPM extension: $module" "$FPM_MODULES" "\"$module\""
+done
 check_equal 'FPM timezone substitution' "$(json_value "$HTTP_BODY" '$d["ini"]["date.timezone"]')" "$EXPECTED_TIMEZONE"
 check_equal 'FPM memory_limit substitution' "$(json_value "$HTTP_BODY" '$d["ini"]["memory_limit"]')" "$EXPECTED_MEMORY_LIMIT"
 check_disabled 'FPM expose_php disabled' "$(json_value "$HTTP_BODY" '$d["ini"]["expose_php"]')"
