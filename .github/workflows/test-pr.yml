@@ -25,7 +25,29 @@ jobs:
       - name: Try build and Test
         run: |
           export TEST_IMAGE_NAME=${{ env.IMAGE_NAME }}:${{ github.sha }}
+          export TEST_COMMIT_SHA=${{ github.sha }}
           docker compose --file docker-compose.test.yml up --exit-code-from sut -t 10 --build
+
+      - name: Verify startup failure and graceful shutdown contracts
+        run: |
+          set -eu
+          app_id="$(docker compose --file docker-compose.test.yml ps --all --quiet app)"
+          test -n "$app_id"
+          state="$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}' "$app_id")"
+          echo "App container state: $state"
+          test "$state" = "exited 0 false"
+          docker compose --file docker-compose.test.yml logs app | tee /tmp/app.log
+          grep -q 'shutting down container' /tmp/app.log
+
+          set +e
+          docker compose --file docker-compose.test.yml --profile contract-negative run --no-deps init-failure
+          init_failure_status=$?
+          set -e
+          test "$init_failure_status" -eq 23
+          echo "Startup failure contract passed (expected exit code 23)."
+
+          image_ref="${{ env.IMAGE_NAME }}:${{ github.sha }}"
+          docker image inspect "$image_ref" --format 'Image ID: {{.Id}}; Size bytes: {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Set up QEMU
         id: qemu

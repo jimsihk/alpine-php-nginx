@@ -3,11 +3,34 @@ services:
     image: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:local}
     build: .
     environment:
-      - custom_router=/r.php
+      custom_router: /r.php
+      date_timezone: Asia/Tokyo
+      memory_limit: 96M
+      client_max_body_size: 3M
+      CONTRACT_FPM_ENV: visible-to-fpm
+    volumes:
+      - ./tests/fixtures/contract-static.txt:/var/www/html/contract-static.txt:ro
+      - ./tests/fixtures/index.php:/var/www/html/index.php:ro
+      - ./tests/fixtures/r.php:/var/www/html/r.php:ro
+      - ./tests/fixtures/contract.php:/var/www/html/contract.php:ro
+      - ./tests/fixtures/init.d/10-first:/docker-entrypoint-init.d/10-first:ro
+      - ./tests/fixtures/init.d/20-second:/docker-entrypoint-init.d/20-second:ro
   sut:
     image: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:local}
     depends_on:
       - app
+    environment:
+      TEST_IMAGE_NAME: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:local}
+      TEST_COMMIT_SHA: ${TEST_COMMIT_SHA:-not-recorded}
+      EXPECTED_PHP_VERSION: ${EXPECTED_PHP_VERSION:-8.4.28}
+      EXPECTED_TIMEZONE: Asia/Tokyo
+      EXPECTED_MEMORY_LIMIT: 96M
+      EXPECTED_FPM_ENV: visible-to-fpm
     command: sh /tmp/run_tests.sh
     volumes:
-      - "./run_tests.sh:/tmp/run_tests.sh:ro"
+      - ./run_tests.sh:/tmp/run_tests.sh:ro
+  init-failure:
+    image: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:local}
+    profiles: [contract-negative]
+    volumes:
+      - ./tests/fixtures/init.d/99-fail:/docker-entrypoint-init.d/99-fail:ro
