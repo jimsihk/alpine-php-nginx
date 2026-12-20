@@ -23,7 +23,19 @@ $nginxConfig = @file_get_contents('/etc/nginx/nginx.conf') ?: '';
 preg_match('/try_files\s+([^;]+);/', $nginxConfig, $tryFilesMatch);
 $check = $_GET['check'] ?? 'runtime';
 if ($check === 'runtime') {
+    $cliIniKeys = [
+        'date.timezone', 'allow_url_fopen', 'allow_url_include', 'display_errors',
+        'file_uploads', 'max_execution_time', 'max_input_time', 'max_input_vars',
+        'memory_limit', 'post_max_size', 'upload_max_filesize', 'zlib.output_compression',
+        'expose_php', 'opcache.enable', 'opcache.enable_cli', 'opcache.jit_buffer_size',
+        'opcache.jit', 'opcache.memory_consumption', 'opcache.interned_strings_buffer',
+        'opcache.max_accelerated_files',
+    ];
+    $cliProbe = '$keys=json_decode($argv[1], true); $values=[]; foreach ($keys as $key) { $value=ini_get($key); $values[$key]=$value === false ? false : $value; } echo json_encode($values);';
+    $cliProbeOutput = shell_exec('php -r ' . escapeshellarg($cliProbe) . ' ' . escapeshellarg(json_encode($cliIniKeys)));
+    $cliIni = is_string($cliProbeOutput) ? json_decode($cliProbeOutput, true) : null;
     echo json_encode([
+        'cli_ini' => $cliIni,
         'php_version' => PHP_VERSION,
         'php_version_id' => PHP_VERSION_ID,
         'sapi' => PHP_SAPI,
