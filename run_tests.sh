@@ -58,7 +58,7 @@ case "$EXPECTED_PHP_PACKAGING" in
         ;;
     official)
         # Migrated image: PHP is compiled into the official PHP base image, not APK-managed.
-        REQUIRED_APK_PACKAGES='libssl3 nginx runit curl'
+        REQUIRED_APK_PACKAGES='libssl3 nginx runit curl gnu-libiconv-libs'
         if apk info -v | grep -Eq '^php[0-9]+(-|$)'; then
             fail 'PHP is not installed from APK packages' 'found an APK-managed PHP package'
         else
@@ -85,10 +85,16 @@ done
 for executable in php php-fpm nginx runsvdir curl envsubst; do
     if command -v "$executable" >/dev/null 2>&1; then pass "Runtime executable available: $executable"; else fail "Runtime executable available: $executable" 'command not found'; fi
 done
-# The official PHP image configures iconv against GNU libiconv at build time.
-# Exercise the extension instead of depending on phpinfo's platform-specific label.
-ICONV_OUTPUT=$(php -r 'echo iconv("UTF-8", "ASCII//TRANSLIT", "café");')
-check_equal 'PHP iconv transliteration works' "$ICONV_OUTPUT" 'cafe'
+# Verify the official PHP image uses GNU libiconv. The exact //TRANSLIT
+# spelling is implementation-dependent, so assert that it succeeds and returns
+# ASCII rather than requiring one particular approximation (for example, "caf'e").
+ICONV_IMPL=$(php -r 'echo ICONV_IMPL;')
+check_equal 'PHP iconv implementation is GNU libiconv' "$ICONV_IMPL" 'libiconv'
+if php -r '$value = iconv("UTF-8", "ASCII//TRANSLIT", "café"); exit($value !== false && preg_match("/^[\\x20-\\x7E]+$/D", $value) === 1 ? 0 : 1);'; then
+    pass 'PHP iconv ASCII transliteration works'
+else
+    fail 'PHP iconv ASCII transliteration works' 'conversion failed or produced non-ASCII output'
+fi
 printf '\n--- HTTP and FPM assertions ---\n' | tee -a "$REPORT"
 HTTP_HEADERS=/tmp/contract-headers.txt
 HTTP_BODY=/tmp/contract-body.txt
