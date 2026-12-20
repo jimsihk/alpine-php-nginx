@@ -2,9 +2,10 @@
 
 This suite establishes the runtime contract of the currently published APK-based
 image before the PHP base-image migration. The test Compose project pulls the
-published `dev` image instead of rebuilding the Dockerfile: the pinned PHP
-APK versions in the repository are currently unavailable from the moving Alpine
-repository, so a source rebuild fails before any runtime test can execute.
+published `dev` image instead of rebuilding the Dockerfile: the original PHP APK pin (`8.4.28-r0`) is no longer available from the moving
+Alpine repository. The source Dockerfile pin is temporarily advanced to
+`8.4.29-r0` to unblock build validation; the runtime baseline remains the
+published `dev` image and is identified from the pulled artifact.
 
 The first successful Step 0 CI run records the exact image ID, repository digest,
 creation time and size, Alpine release, CLI PHP version, CLI module list, FPM
@@ -14,7 +15,9 @@ test results. Trivy and Anchore scan the same published baseline image.
 Expected source Dockerfile identity before migration:
 
 - Base: `alpine:3.25.1` (manifest digest pinned in `Dockerfile`).
-- PHP APK package pin: `8.4.28-r0`.
+- Temporary PHP APK package pin for source-build validation: `8.4.29-r0`.
+- The published `dev` image used for runtime baseline tests is independent of
+  this temporary source-build pin.
 - Runtime user: `nobody` (UID 65534).
 - NGINX listener: `8080`.
 - PHP-FPM socket: `/run/php-fpm.sock`.
