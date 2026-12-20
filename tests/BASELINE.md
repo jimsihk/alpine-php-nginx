@@ -93,9 +93,13 @@ runtime packages for the selected packaging mode:
   APK and that the remaining runtime APK packages (NGINX, runit, curl and
   libssl) are present.
 
-The official PHP image already provides GNU libiconv, so the separate copied
-iconv module and APK package are no longer needed. The suite checks the
-effective PHP iconv implementation instead of requiring a particular package.
+The official PHP image provides GNU libiconv, so the separate copied
+iconv module and the top-level GNU libiconv APK package are no longer needed.
+The runtime still needs the `gnu-libiconv-libs` shared library package;
+the suite checks that package and verifies PHP reports `ICONV_IMPL=libiconv`.
+It also exercises `//TRANSLIT` and checks for successful ASCII output
+without pinning the exact transliteration spelling, which is implementation-
+dependent.
 
 The build temporarily installs gettext and PHP extension build dependencies.
 The suite checks that gettext and the build-only dependency groups are removed
