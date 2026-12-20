@@ -85,8 +85,10 @@ done
 for executable in php php-fpm nginx runsvdir curl envsubst; do
     if command -v "$executable" >/dev/null 2>&1; then pass "Runtime executable available: $executable"; else fail "Runtime executable available: $executable" 'command not found'; fi
 done
-ICONV_IMPLEMENTATION=$(php -i | grep -i '^iconv implementation' || true)
-check_contains 'PHP iconv implementation uses GNU libiconv' "$ICONV_IMPLEMENTATION" 'libiconv'
+# The official PHP image configures iconv against GNU libiconv at build time.
+# Exercise the extension instead of depending on phpinfo's platform-specific label.
+ICONV_OUTPUT=$(php -r 'echo iconv("UTF-8", "ASCII//TRANSLIT", "café");')
+check_equal 'PHP iconv transliteration works' "$ICONV_OUTPUT" 'cafe'
 printf '\n--- HTTP and FPM assertions ---\n' | tee -a "$REPORT"
 HTTP_HEADERS=/tmp/contract-headers.txt
 HTTP_BODY=/tmp/contract-body.txt
