@@ -47,6 +47,7 @@ for module in mysqli pgsql openssl curl soap xml fileinfo phar intl dom xmlreade
     if printf '%s\n' "$CLI_MODULES" | grep -Fxiq -- "$module"; then pass "CLI extension: $module"; else fail "CLI extension: $module" 'module not loaded'; fi
 done
 check_equal 'CLI runtime user is nobody' "$(id -un)" 'nobody'
+printf '\\n--- PHP CLI configuration assertions ---\\n' | tee -a "$REPORT"
 # Assert the effective CLI INI values independently from the FPM values reported below.
 # CLI and FPM load the same environment-substituted custom.ini, but their SAPI-specific
 # defaults (and OPcache CLI settings) can differ.
