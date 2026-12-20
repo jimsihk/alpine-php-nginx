@@ -27,8 +27,15 @@ not inferred from the Dockerfile's package pin.
 
 ## Contract covered
 
-- CLI and FPM PHP versions and the required core, APCu, Memcached and Redis
-  extensions in both SAPIs.
+- CLI and FPM PHP versions and every explicitly installed PHP extension in
+  both SAPIs, including Zend OPcache, database, XML, image, crypto and PECL
+  modules.
+- Presence of every explicitly installed APK package from the Dockerfile
+  (`php84` runtime/extension packages, `libssl3`, NGINX, runit, curl and GNU
+  libiconv), plus an inventory of installed package versions. The temporary
+  gettext build package is not part of the runtime package manifest.
+- Availability of the expected runtime executables (`php`, `php-fpm`, `nginx`,
+  `runsvdir`, `curl` and `envsubst`).
 - Effective environment-driven INI settings, timezone, OPcache/JIT and
   `expose_php`; the test verifies custom-router substitution and that NGINX
   variables such as `$uri` and `$is_args` survive `envsubst`.
