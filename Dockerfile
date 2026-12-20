@@ -1,21 +1,19 @@
-ARG ARCH=
-FROM ${ARCH}alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+FROM php:8.4.29-fpm-alpine3.25@sha256:59e30273cbfe476a1f9aa44a99f5ea7f4b121d1fb5879dad4d0440d331692e58
 
 LABEL org.opencontainers.image.title="alpine-php-nginx" \
-      org.opencontainers.image.description="Lightweight container with NGINX & PHP-FPM based on Alpine Linux." \
+      org.opencontainers.image.description="Lightweight container with official PHP-FPM & NGINX based on Alpine Linux." \
       org.opencontainers.image.url="https://github.com/jimsihk/alpine-php-nginx" \
       org.opencontainers.image.source="https://github.com/jimsihk/alpine-php-nginx" \
       org.opencontainers.image.documentation="https://github.com/jimsihk/alpine-php-nginx"
 
-ARG PHP_V=84
-ENV PHP_RUNTIME=php${PHP_V}
-ENV PHP_FPM_RUNTIME=php-fpm${PHP_V}
-# renovate: datasource=apk depName=php84-pecl-apcu versioning=loose
-ARG PHP_PECL_APCU_VERSION="=5.1.28-r0"
-# renovate: datasource=apk depName=php84-pecl-memcached versioning=loose
-ARG PHP_PECL_MEMCACHED_VERSION="=3.4.0-r0"
-# renovate: datasource=apk depName=php84-pecl-redis versioning=loose
-ARG PHP_PECL_REDIS_VERSION="=6.4.0_rc2-r0"
+# PECL extensions are pinned independently from the official PHP base image.
+# renovate: datasource=github-releases depName=krakjoe/apcu versioning=semver
+ARG PHP_PECL_APCU_VERSION="5.1.28"
+# renovate: datasource=github-releases depName=php-memcached-dev/php-memcached versioning=semver
+ARG PHP_PECL_MEMCACHED_VERSION="3.4.0"
+# renovate: datasource=github-releases depName=phpredis/phpredis versioning=semver
+ARG PHP_PECL_REDIS_VERSION="6.3.0"
+
 # renovate: datasource=apk depName=nginx versioning=loose
 ARG NGINX_VERSION="=1.30.9-r0"
 # renovate: datasource=apk depName=runit versioning=loose
@@ -26,86 +24,84 @@ ARG CURL_VERSION="=8.24.0-r0"
 ARG GETTEXT_VERSION="=1.0-r0"
 # renovate: datasource=apk depName=libssl3 versioning=loose
 ARG LIBSSL3_VERSION="=3.5.10-r0"
-# renovate: datasource=apk depName=gnu-libiconv versioning=loose
-ARG GNU_LIBICONV_VERSION="=1.18-r0"
 
-# Install packages
-RUN apk --no-cache add \
+# Install the non-PHP runtime packages and retain envsubst without gettext.
+RUN set -eux; \
+    apk add --no-cache \
         libssl3${LIBSSL3_VERSION} \
-        ${PHP_RUNTIME} \
-        ${PHP_RUNTIME}-fpm \
-        ${PHP_RUNTIME}-opcache \
-        ${PHP_RUNTIME}-pecl-apcu${PHP_PECL_APCU_VERSION} \
-        ${PHP_RUNTIME}-pecl-memcached${PHP_PECL_MEMCACHED_VERSION} \
-        ${PHP_RUNTIME}-pecl-redis${PHP_PECL_REDIS_VERSION} \
-        ${PHP_RUNTIME}-mysqli \
-        ${PHP_RUNTIME}-pgsql \
-        ${PHP_RUNTIME}-openssl \
-        ${PHP_RUNTIME}-curl \
-        # ${PHP_RUNTIME}-zlib \
-        ${PHP_RUNTIME}-soap \
-        ${PHP_RUNTIME}-xml \
-        ${PHP_RUNTIME}-fileinfo \
-        ${PHP_RUNTIME}-phar \
-        ${PHP_RUNTIME}-intl \
-        ${PHP_RUNTIME}-dom \
-        ${PHP_RUNTIME}-xmlreader \
-        ${PHP_RUNTIME}-ctype \
-        ${PHP_RUNTIME}-session \
-        ${PHP_RUNTIME}-iconv \
-        ${PHP_RUNTIME}-tokenizer \
-        ${PHP_RUNTIME}-zip \
-        ${PHP_RUNTIME}-simplexml \
-        ${PHP_RUNTIME}-mbstring \
-        ${PHP_RUNTIME}-gd \
-        ${PHP_RUNTIME}-sodium \
-        ${PHP_RUNTIME}-exif \
         nginx${NGINX_VERSION} \
         runit${RUNIT_VERSION} \
-        curl${CURL_VERSION} \
-        # ${PHP_RUNTIME}-pdo \
-        # ${PHP_RUNTIME}-pdo_pgsql \
-        # ${PHP_RUNTIME}-pdo_mysql \
-        # ${PHP_RUNTIME}-pdo_sqlite \
-        # ${PHP_RUNTIME}-bz2 \
-        gnu-libiconv${GNU_LIBICONV_VERSION} \
-# Create symlink so programs depending on `php` and `php-fpm` still function
-    && if [ ! -L /usr/bin/php ]; then ln -s /usr/bin/${PHP_RUNTIME} /usr/bin/php; fi \
-    && if [ -d /etc/${PHP_RUNTIME} ]; then mv /etc/${PHP_RUNTIME} /etc/php && ln -s /etc/php /etc/${PHP_RUNTIME}; fi \
-    && if [ ! -L /usr/sbin/php-fpm ]; then ln -s /usr/sbin/${PHP_FPM_RUNTIME} /usr/sbin/php-fpm; fi \
-# Bring in gettext so we can get `envsubst`, then throw
-# the rest away. To do this, we need to install `gettext`
-# then move `envsubst` out of the way so `gettext` can
-# be deleted completely, then move `envsubst` back.
-    && apk add --no-cache --virtual .gettext gettext${GETTEXT_VERSION} \
-    && mv /usr/bin/envsubst /tmp/ \
-    && runDeps="$( \
+        curl${CURL_VERSION}; \
+    apk add --no-cache --virtual .gettext gettext${GETTEXT_VERSION}; \
+    mv /usr/bin/envsubst /tmp/; \
+    runDeps="$( \
         scanelf --needed --nobanner /tmp/envsubst \
-            | awk '{ gsub(/,/, "\nso:", $2); print "so:" $2 }' \
+            | awk '{ gsub(/,/, "\\nso:", $2); print "so:" $2 }' \
             | sort -u \
             | xargs -r apk info --installed \
             | sort -u \
-    )" \
-    && apk add --no-cache $runDeps \
-    && apk del .gettext \
-    && mv /tmp/envsubst /usr/local/bin/ \
-# Remove alpine cache
-    && rm -rf /var/cache/apk/* \
-# Remove default server definition
-    && rm /etc/nginx/http.d/default.conf \
-# Make sure files/folders needed by the processes are accessible when they run under the nobody user
-    && chown -R nobody:nobody /run /var/lib/nginx /var/log/nginx
+    )"; \
+    apk add --no-cache $runDeps; \
+    apk del .gettext; \
+    mv /tmp/envsubst /usr/local/bin/; \
+    rm -rf /var/cache/apk/*; \
+    rm /etc/nginx/http.d/default.conf
 
-# Replace stock musl-linked php iconv with the GNU libiconv build from upstream.
-COPY --from=ghcr.io/erseco/alpine-php-webserver:3.24-php84@sha256:2bf52b83b3aa4130920d49a1bdb0353a124154473bc3b2c33a869e47ef0fd4b1 /usr/lib/${PHP_RUNTIME}/modules/iconv.so /usr/lib/${PHP_RUNTIME}/modules/iconv.so
+# Build the extensions that are not already provided by the official PHP image.
+# The official image already supplies curl, iconv (GNU libiconv), mbstring,
+# openssl, sodium, XML core modules, mysqlnd and OPcache.
+RUN set -eux; \
+    apk add --no-cache --virtual .build-deps \
+        $PHPIZE_DEPS \
+        coreutils \
+        cyrus-sasl-dev \
+        freetype-dev \
+        icu-dev \
+        libjpeg-turbo-dev \
+        libmemcached-dev \
+        libpng-dev \
+        libxml2-dev \
+        libzip-dev \
+        postgresql-dev \
+        zlib-dev; \
+    docker-php-ext-configure gd --with-freetype --with-jpeg; \
+    docker-php-ext-install -j"$(nproc)" exif gd intl mysqli pgsql soap zip; \
+    pecl install "apcu-${PHP_PECL_APCU_VERSION}"; \
+    docker-php-ext-enable apcu; \
+    pecl install "memcached-${PHP_PECL_MEMCACHED_VERSION}"; \
+    docker-php-ext-enable memcached; \
+    pecl install "redis-${PHP_PECL_REDIS_VERSION}"; \
+    docker-php-ext-enable redis; \
+    rm -rf /tmp/pear ~/.pearrc; \
+    runDeps="$( \
+        scanelf --needed --nobanner --format '%n#p' --recursive /usr/local \
+            | tr ',' '\\n' \
+            | sort -u \
+            | awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }' \
+    )"; \
+    apk add --no-cache $runDeps; \
+    apk del .build-deps; \
+    rm -rf /var/cache/apk/*
 
-# Add configuration files
+# Add NGINX, service and application configuration.
 COPY --chown=nobody rootfs/ /
 
-# Switch to use a non-root user from here on
+# Migrate the existing configuration into the official PHP image paths.
+# Keep compatibility aliases for users mounting the historical /etc/php* paths.
+RUN set -eux; \
+    mkdir -p "$PHP_INI_DIR/conf.d" /usr/local/etc/php-fpm.d; \
+    cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"; \
+    cp -a /etc/php/conf.d/. "$PHP_INI_DIR/conf.d/"; \
+    cp -a /etc/php/php-fpm.d/. /usr/local/etc/php-fpm.d/; \
+    rm -rf /etc/php; \
+    ln -s "$PHP_INI_DIR" /etc/php; \
+    ln -s "$PHP_INI_DIR" /etc/php8; \
+    ln -s /usr/local/etc/php-fpm.d "$PHP_INI_DIR/php-fpm.d"; \
+    chown -R nobody:nobody "$PHP_INI_DIR/conf.d" /usr/local/etc/php-fpm.d /etc/nginx /run /var/lib/nginx /var/log/nginx
+
+# Switch to the same unprivileged runtime identity as the previous image.
 USER nobody
 
-# Add application
 WORKDIR /var/www/html
 
 ENV nginx_root_directory=/var/www/html \
@@ -128,20 +124,15 @@ ENV nginx_root_directory=/var/www/html \
     opcache_memory_consumption=128 \
     opcache_interned_strings_buffer=16 \
     opcache_max_accelerated_files=15000 \
-    custom_router=''
+    custom_router='' \
+    envsubst_config_list="/etc/nginx/nginx.conf \
+                          /usr/local/etc/php/conf.d/custom.ini \
+                          /usr/local/etc/php/conf.d/custom-opcache-jit.ini \
+                          /usr/local/etc/php-fpm.d/www.conf"
 
-# List of config files that will be updated with environment variables using envsubst
-ENV envsubst_config_list="/etc/nginx/nginx.conf \
-                          /etc/php/conf.d/custom.ini \
-                          /etc/php/conf.d/custom-opcache-jit.ini \
-                          /etc/php/php-fpm.d/www.conf"
-
-# Expose the port nginx is reachable on
 EXPOSE 8080
 
-# Let runit start nginx & php-fpm
-# Ensure /bin/docker-entrypoint.sh is always executed
+# Let runit start NGINX & PHP-FPM through the repository's custom entrypoint.
 ENTRYPOINT [ "/bin/docker-entrypoint.sh" ]
 
-# Configure a healthcheck to validate that everything is up&running
 HEALTHCHECK --timeout=10s CMD curl --silent --fail http://127.0.0.1:8080/fpm-ping || exit 1

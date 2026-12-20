@@ -41,18 +41,24 @@ mean that the image has no vulnerabilities.
 
 ## 2. What does the test image represent?
 
-This test suite records the pre-migration runtime behaviour of the existing
-Alpine-based image. The baseline currently expects:
+This suite was first established against the pre-migration Alpine image. Its
+original baseline used Alpine Linux 3.25.1 and the PHP 8.4 APK package family
+(`php84`). The migrated image now starts from the official
+`php:8.4.29-fpm-alpine3.25` multi-platform image and builds the required
+additional extensions with the official PHP helper scripts.
 
-- Alpine Linux 3.25.1.
-- The PHP 8.4 APK package family (`php84`).
-- NGINX listening on port `8080`.
-- PHP-FPM listening on `/run/php-fpm.sock`.
-- NGINX and PHP-FPM running as the unprivileged `nobody` user (UID 65534).
+The behaviour contract remains the same:
 
-The exact PHP patch version is read from the image built for the test. The
-Dockerfile's package name identifies the PHP package family, not a fixed PHP
-patch release.
+- NGINX listens on port `8080`.
+- PHP-FPM listens on `/run/php-fpm.sock`.
+- NGINX and PHP-FPM run as the unprivileged `nobody` user (UID 65534).
+- The same PHP extension and effective configuration checks run against CLI
+  and FPM.
+
+The suite uses `EXPECTED_PHP_PACKAGING` to distinguish only the legitimate
+packaging difference: set it to `apk` for the original Step 0 baseline and
+`official` for the migrated image. The default Compose configuration selects
+`official`. The PHP version expectation remains independently configurable.
 
 ## 3. What is tested?
 
@@ -77,19 +83,22 @@ line test but fail when a real web request reaches it.
 
 ### B. Required Alpine packages and commands are present
 
-The suite checks that the runtime APK packages explicitly installed by the
-Dockerfile are still present. These include:
+The suite prints the installed APK package/version inventory and checks the
+runtime packages for the selected packaging mode:
 
-- PHP itself, PHP-FPM, OPcache and the PHP extension packages.
-- NGINX and runit (the service supervisor).
-- curl, libssl and GNU libiconv.
+- `EXPECTED_PHP_PACKAGING=apk` checks the original PHP 8.4 APK package family,
+  including its PHP extensions and GNU libiconv package.
+- `EXPECTED_PHP_PACKAGING=official` checks that PHP is not installed through
+  APK and that the remaining runtime APK packages (NGINX, runit, curl and
+  libssl) are present.
 
-It also prints the installed APK package/version inventory. This makes it
-easier to investigate package changes after a base-image migration.
+The official PHP image already provides GNU libiconv, so the separate copied
+iconv module and APK package are no longer needed. The suite checks the
+effective PHP iconv implementation instead of requiring a particular package.
 
-The build temporarily installs gettext to obtain the `envsubst` command.
-The suite checks that the temporary gettext package is removed from the final
-runtime image, while `envsubst` itself remains available.
+The build temporarily installs gettext and PHP extension build dependencies.
+The suite checks that gettext and the build-only dependency groups are removed
+from the final runtime image, while `envsubst` itself remains available.
 
 It separately checks that these commands can be found:
 
@@ -225,7 +234,7 @@ its services properly when Docker sends a termination signal.
 
 | File | What it is for |
 | --- | --- |
-| `Dockerfile` | Defines the image, installed APK packages, runtime user, environment defaults and startup command. |
+| `Dockerfile` | Defines the official PHP base image, extension builds, remaining APK packages, runtime user, environment defaults and startup command. |
 | `docker-compose.test.yml` | Starts the application container and the separate test-runner container; mounts the test fixtures and supplies test environment values. |
 | `run_tests.sh` | Contains most of the assertions. Each `PASS` or `FAIL` line describes one check. |
 | `tests/fixtures/contract.php` | Runs inside the application container and reports PHP-FPM details plus the actual CLI INI values. |
@@ -245,10 +254,10 @@ runtime behaviour changes.
 
 Use this checklist:
 
-1. **Check the Dockerfile package list.** If a runtime APK package is added or
-   removed, update `REQUIRED_APK_PACKAGES` in `run_tests.sh`. Keep that list
-   aligned with the packages installed by the Dockerfile. Do not add temporary
-   build-only packages to the runtime list.
+1. **Check the Dockerfile package list.** Keep the runtime APK package lists
+   aligned with the Dockerfile for both `EXPECTED_PHP_PACKAGING=apk` and
+   `EXPECTED_PHP_PACKAGING=official`. Do not add temporary build-only
+   packages or extension compilation dependencies to either runtime list.
 2. **Check PHP extensions.** If an extension is intentionally added or
    removed, update both extension lists in `run_tests.sh`: the CLI list and
    the FPM list. Keep them aligned so both ways of running PHP are tested.

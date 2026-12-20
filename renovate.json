@@ -46,28 +46,14 @@
       "groupSlug": "all-non-major-alpine-packages"
     },
     {
+      "description": "Group official PHP base image updates separately",
+      "matchDatasources": [
+        "docker"
+      ],
       "matchPackageNames": [
-        "alpine",
-        "ghcr.io/erseco/alpine-php-webserver"
+        "php"
       ],
-      "matchUpdateTypes": [
-        "patch"
-      ],
-      "matchCurrentVersion": "!/^0/",
-      "automerge": true,
-      "automergeType": "pr",
-      "platformAutomerge": true
-    },
-    {
-      "matchPackageNames": [
-        "alpine",
-        "ghcr.io/erseco/alpine-php-webserver"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "major"
-      ],
-      "enabled": false
+      "groupName": "official PHP base image"
     }
   ],
   "customManagers": [
@@ -77,9 +63,21 @@
         "/^Dockerfile$/"
       ],
       "matchStrings": [
-        "\\# renovate: datasource=(?<datasource>.*?) depName=(?<depName>.*?)( versioning=(?<versioning>.*?))\\s(ENV|ARG) .*?_VERSION=\\\"=(?<currentValue>.*)\\\"\\s"
+        "\\# renovate: datasource=(?<datasource>.*?) depName=(?<depName>.*?)( versioning=(?<versioning>.*?))?\\s(ENV|ARG) .*?_VERSION=\\\"=?(?<currentValue>.*)\\\"\\s"
       ],
       "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^Dockerfile$/"
+      ],
+      "matchStrings": [
+        "\\# renovate: datasource=github-releases depName=krakjoe/apcu versioning=semver\\sARG PHP_PECL_APCU_VERSION=\\\"(?<currentValue>.*?)\\\"",
+        "\\# renovate: datasource=github-releases depName=php-memcached-dev/php-memcached versioning=semver\\sARG PHP_PECL_MEMCACHED_VERSION=\\\"(?<currentValue>.*?)\\\"",
+        "\\# renovate: datasource=github-releases depName=phpredis/phpredis versioning=semver\\sARG PHP_PECL_REDIS_VERSION=\\\"(?<currentValue>.*?)\\\""
+      ],
+      "versioningTemplate": "semver"
     }
   ]
 }
