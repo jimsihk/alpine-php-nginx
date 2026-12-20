@@ -10,8 +10,6 @@ LABEL org.opencontainers.image.title="alpine-php-nginx" \
 ARG PHP_V=84
 ENV PHP_RUNTIME=php${PHP_V}
 ENV PHP_FPM_RUNTIME=php-fpm${PHP_V}
-# renovate: datasource=apk depName=php84 versioning=loose
-ENV PHP_VERSION="=8.4.29-r0"
 # renovate: datasource=apk depName=php84-pecl-apcu versioning=loose
 ARG PHP_PECL_APCU_VERSION="=5.1.28-r0"
 # renovate: datasource=apk depName=php84-pecl-memcached versioning=loose
@@ -34,34 +32,34 @@ ARG GNU_LIBICONV_VERSION="=1.18-r0"
 # Install packages
 RUN apk --no-cache add \
         libssl3${LIBSSL3_VERSION} \
-        ${PHP_RUNTIME}${PHP_VERSION} \
-        ${PHP_RUNTIME}-fpm${PHP_VERSION} \
-        ${PHP_RUNTIME}-opcache${PHP_VERSION} \
+        ${PHP_RUNTIME} \
+        ${PHP_RUNTIME}-fpm \
+        ${PHP_RUNTIME}-opcache \
         ${PHP_RUNTIME}-pecl-apcu${PHP_PECL_APCU_VERSION} \
         ${PHP_RUNTIME}-pecl-memcached${PHP_PECL_MEMCACHED_VERSION} \
         ${PHP_RUNTIME}-pecl-redis${PHP_PECL_REDIS_VERSION} \
-        ${PHP_RUNTIME}-mysqli${PHP_VERSION} \
-        ${PHP_RUNTIME}-pgsql${PHP_VERSION} \
-        ${PHP_RUNTIME}-openssl${PHP_VERSION} \
-        ${PHP_RUNTIME}-curl${PHP_VERSION} \
+        ${PHP_RUNTIME}-mysqli \
+        ${PHP_RUNTIME}-pgsql \
+        ${PHP_RUNTIME}-openssl \
+        ${PHP_RUNTIME}-curl \
         # ${PHP_RUNTIME}-zlib \
-        ${PHP_RUNTIME}-soap${PHP_VERSION} \
-        ${PHP_RUNTIME}-xml${PHP_VERSION} \
-        ${PHP_RUNTIME}-fileinfo${PHP_VERSION} \
-        ${PHP_RUNTIME}-phar${PHP_VERSION} \
-        ${PHP_RUNTIME}-intl${PHP_VERSION} \
-        ${PHP_RUNTIME}-dom${PHP_VERSION} \
-        ${PHP_RUNTIME}-xmlreader${PHP_VERSION} \
-        ${PHP_RUNTIME}-ctype${PHP_VERSION} \
-        ${PHP_RUNTIME}-session${PHP_VERSION} \
-        ${PHP_RUNTIME}-iconv${PHP_VERSION} \
-        ${PHP_RUNTIME}-tokenizer${PHP_VERSION} \
-        ${PHP_RUNTIME}-zip${PHP_VERSION} \
-        ${PHP_RUNTIME}-simplexml${PHP_VERSION} \
-        ${PHP_RUNTIME}-mbstring${PHP_VERSION} \
-        ${PHP_RUNTIME}-gd${PHP_VERSION} \
-        ${PHP_RUNTIME}-sodium${PHP_VERSION} \
-        ${PHP_RUNTIME}-exif${PHP_VERSION} \
+        ${PHP_RUNTIME}-soap \
+        ${PHP_RUNTIME}-xml \
+        ${PHP_RUNTIME}-fileinfo \
+        ${PHP_RUNTIME}-phar \
+        ${PHP_RUNTIME}-intl \
+        ${PHP_RUNTIME}-dom \
+        ${PHP_RUNTIME}-xmlreader \
+        ${PHP_RUNTIME}-ctype \
+        ${PHP_RUNTIME}-session \
+        ${PHP_RUNTIME}-iconv \
+        ${PHP_RUNTIME}-tokenizer \
+        ${PHP_RUNTIME}-zip \
+        ${PHP_RUNTIME}-simplexml \
+        ${PHP_RUNTIME}-mbstring \
+        ${PHP_RUNTIME}-gd \
+        ${PHP_RUNTIME}-sodium \
+        ${PHP_RUNTIME}-exif \
         nginx${NGINX_VERSION} \
         runit${RUNIT_VERSION} \
         curl${CURL_VERSION} \
