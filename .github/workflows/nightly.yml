@@ -115,8 +115,6 @@ jobs:
           done
 
   renovate-check:
-    if: ${{ always() && needs.build-container.result == 'failure' }}
-    needs: [build-container]
     permissions:
       issues: write
     uses: ./.github/workflows/refresh-renovate.yml
