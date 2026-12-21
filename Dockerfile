@@ -1,5 +1,5 @@
 ARG ARCH=
-FROM ${ARCH}alpine:3.24.4
+FROM ${ARCH}alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 LABEL org.opencontainers.image.title="alpine-php-nginx" \
       org.opencontainers.image.description="Lightweight container with NGINX & PHP-FPM based on Alpine Linux." \
@@ -11,23 +11,23 @@ ARG PHP_V=83
 ENV PHP_RUNTIME=php${PHP_V}
 ENV PHP_FPM_RUNTIME=php-fpm${PHP_V}
 # renovate: datasource=apk depName=php83 versioning=loose
-ENV PHP_VERSION="=8.3.37-r0"
+ENV PHP_VERSION="=8.3.38-r0"
 # renovate: datasource=apk depName=php83-pecl-apcu versioning=loose
 ARG PHP_PECL_APCU_VERSION="=5.1.28-r0"
 # renovate: datasource=apk depName=php83-pecl-memcached versioning=loose
 ARG PHP_PECL_MEMCACHED_VERSION="=3.4.0-r0"
 # renovate: datasource=apk depName=php83-pecl-redis versioning=loose
-ARG PHP_PECL_REDIS_VERSION="=6.3.0-r0"
+ARG PHP_PECL_REDIS_VERSION="=6.4.0_rc2-r0"
 # renovate: datasource=apk depName=nginx versioning=loose
-ARG NGINX_VERSION="=1.30.7-r0"
+ARG NGINX_VERSION="=1.30.9-r0"
 # renovate: datasource=apk depName=runit versioning=loose
 ARG RUNIT_VERSION="=2.3.1-r0"
 # renovate: datasource=apk depName=curl versioning=loose
-ARG CURL_VERSION="=8.23.0-r0"
+ARG CURL_VERSION="=8.24.0-r0"
 # renovate: datasource=apk depName=gettext versioning=loose
 ARG GETTEXT_VERSION="=1.0-r0"
 # renovate: datasource=apk depName=libssl3 versioning=loose
-ARG LIBSSL3_VERSION="=3.5.9-r1"
+ARG LIBSSL3_VERSION="=3.5.10-r0"
 # renovate: datasource=apk depName=gnu-libiconv versioning=loose
 ARG GNU_LIBICONV_VERSION="=1.18-r0"
 
@@ -99,7 +99,7 @@ RUN apk --no-cache add \
     && chown -R nobody:nobody /run /var/lib/nginx /var/log/nginx
 
 # Replace stock musl-linked php iconv with the GNU libiconv build from upstream.
-COPY --from=docker.io/erseco/alpine-php-webserver:3.24-php83@sha256:e87ee631d67ed57e4d0e3a82eab1276831f5ecd311b82e5a4960fcd1aeb0c592 /usr/lib/${PHP_RUNTIME}/modules/iconv.so /usr/lib/${PHP_RUNTIME}/modules/iconv.so
+COPY --from=ghcr.io/erseco/alpine-php-webserver:3.25-php83 /usr/lib/${PHP_RUNTIME}/modules/iconv.so /usr/lib/${PHP_RUNTIME}/modules/iconv.so
 
 # Add configuration files
 COPY --chown=nobody rootfs/ /

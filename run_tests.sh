@@ -1,2 +1,3 @@
 #!/usr/bin/env sh
-curl --silent --fail http://app:8080 | grep '8.3'
+PHP_VERSION="$(php -r 'echo PHP_VERSION;')"
+curl --silent --fail http://app:8080 | grep -F "$PHP_VERSION"
