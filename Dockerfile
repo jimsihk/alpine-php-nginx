@@ -7,16 +7,16 @@ LABEL org.opencontainers.image.title="alpine-php-nginx" \
       org.opencontainers.image.source="https://github.com/jimsihk/alpine-php-nginx" \
       org.opencontainers.image.documentation="https://github.com/jimsihk/alpine-php-nginx"
 
-ARG PHP_V=84
+ARG PHP_V=83
 ENV PHP_RUNTIME=php${PHP_V}
 ENV PHP_FPM_RUNTIME=php-fpm${PHP_V}
-# renovate: datasource=apk depName=php84 versioning=loose
-ENV PHP_VERSION="=8.4.29-r0"
-# renovate: datasource=apk depName=php84-pecl-apcu versioning=loose
+# renovate: datasource=apk depName=php83 versioning=loose
+ENV PHP_VERSION="=8.3.38-r0"
+# renovate: datasource=apk depName=php83-pecl-apcu versioning=loose
 ARG PHP_PECL_APCU_VERSION="=5.1.28-r0"
-# renovate: datasource=apk depName=php84-pecl-memcached versioning=loose
+# renovate: datasource=apk depName=php83-pecl-memcached versioning=loose
 ARG PHP_PECL_MEMCACHED_VERSION="=3.4.0-r0"
-# renovate: datasource=apk depName=php84-pecl-redis versioning=loose
+# renovate: datasource=apk depName=php83-pecl-redis versioning=loose
 ARG PHP_PECL_REDIS_VERSION="=6.4.0_rc2-r0"
 # renovate: datasource=apk depName=nginx versioning=loose
 ARG NGINX_VERSION="=1.30.9-r0"
@@ -99,7 +99,7 @@ RUN apk --no-cache add \
     && chown -R nobody:nobody /run /var/lib/nginx /var/log/nginx
 
 # Replace stock musl-linked php iconv with the GNU libiconv build from upstream.
-COPY --from=ghcr.io/erseco/alpine-php-webserver:3.24-php84@sha256:2bf52b83b3aa4130920d49a1bdb0353a124154473bc3b2c33a869e47ef0fd4b1 /usr/lib/${PHP_RUNTIME}/modules/iconv.so /usr/lib/${PHP_RUNTIME}/modules/iconv.so
+COPY --from=docker.io/erseco/alpine-php-webserver:3.24-php83@sha256:e87ee631d67ed57e4d0e3a82eab1276831f5ecd311b82e5a4960fcd1aeb0c592 /usr/lib/${PHP_RUNTIME}/modules/iconv.so /usr/lib/${PHP_RUNTIME}/modules/iconv.so
 
 # Add configuration files
 COPY --chown=nobody rootfs/ /
