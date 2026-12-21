@@ -6,7 +6,7 @@ function php_fpm_master_process_count(): int {
         $comm = @file_get_contents($processPath . '/comm');
         if ($comm === false || trim($comm) !== 'php-fpm') continue;
         $status = @file_get_contents($processPath . '/status');
-        if ($status === false || !preg_match('/^PPid:\\s+(\\d+)/m', $status, $matches)) continue;
+        if ($status === false || !preg_match('/^PPid:\s+(\d+)/m', $status, $matches)) continue;
         $parentComm = @file_get_contents('/proc/' . $matches[1] . '/comm');
         if ($parentComm !== false && trim($parentComm) === 'runsv') $count++;
     }

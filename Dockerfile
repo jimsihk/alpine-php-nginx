@@ -89,7 +89,20 @@ RUN set -eux; \
             zlib-dev; \
         case " $missing_core " in *" gd "*) docker-php-ext-configure gd --with-freetype --with-jpeg ;; esac; \
         if [ -n "$missing_core" ]; then \
-            docker-php-ext-install -j"$(nproc)" $missing_core; \
+            # Configure extensions concurrently; the official helper configures them serially. \
+            printf '%s\\n' $missing_core \
+                | xargs -P"$(nproc)" -I '{}' sh -c ' \
+                    if [ "$1" = "gd" ]; then \
+                        PHPIZE_DEPS= docker-php-ext-configure gd --with-freetype --with-jpeg; \
+                    else \
+                        PHPIZE_DEPS= docker-php-ext-configure "$1"; \
+                    fi \
+                ' sh '{}'; \
+            # Compile independent extensions concurrently without oversubscribing make jobs. \
+            printf '%s\\n' $missing_core \
+                | xargs -P"$(nproc)" -I '{}' sh -c ' \
+                    PHPIZE_DEPS= docker-php-ext-install -j1 "$1"; \
+                ' sh '{}'; \
         fi; \
         # PECL invokes make without a parallel job count by default. Honour the \
         # runner CPU count so PECL builds do not serialize on QEMU targets. \
