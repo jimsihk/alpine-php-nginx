@@ -31,6 +31,8 @@ ARG LIBSSL3_VERSION="=3.5.10-r0"
 
 # Install the non-PHP runtime packages and retain envsubst without gettext.
 RUN set -eux; \
+    # Apply available security fixes to inherited Alpine runtime packages only. \
+    apk upgrade --no-cache busybox busybox-binsh ssl_client sqlite-libs; \
     apk add --no-cache \
         libssl3${LIBSSL3_VERSION} \
         nginx${NGINX_VERSION} \
