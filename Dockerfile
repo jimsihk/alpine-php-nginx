@@ -90,7 +90,7 @@ RUN set -eux; \
         case " $missing_core " in *" gd "*) docker-php-ext-configure gd --with-freetype --with-jpeg ;; esac; \
         if [ -n "$missing_core" ]; then \
             # Configure extensions concurrently; the official helper configures them serially. \
-            printf '%s\\n' $missing_core \
+            printf '%s\n' $missing_core \
                 | xargs -P"$(nproc)" -I '{}' sh -c ' \
                     if [ "$1" = "gd" ]; then \
                         PHPIZE_DEPS= docker-php-ext-configure gd --with-freetype --with-jpeg; \
@@ -99,7 +99,7 @@ RUN set -eux; \
                     fi \
                 ' sh '{}'; \
             # Compile independent extensions concurrently without oversubscribing make jobs. \
-            printf '%s\\n' $missing_core \
+            printf '%s\n' $missing_core \
                 | xargs -P"$(nproc)" -I '{}' sh -c ' \
                     PHPIZE_DEPS= docker-php-ext-install -j1 "$1"; \
                 ' sh '{}'; \
