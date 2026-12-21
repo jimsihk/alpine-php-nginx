@@ -97,7 +97,7 @@ RUN set -eux; \
                 fi; \
             done; \
             # Each extension has its own build directory; compile/install those in parallel. \
-            printf '%s\\n' $missing_core \
+            printf '%s\n' $missing_core \
                 | xargs -P"$(nproc)" -I '{}' sh -c ' \
                     docker-php-ext-install -j1 "$1"; \
                 ' sh '{}'; \
