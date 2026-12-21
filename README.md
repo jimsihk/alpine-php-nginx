@@ -12,7 +12,7 @@ PHP-FPM and Nginx setup for Docker, build on [Alpine Linux](https://www.alpineli
 Repository: https://github.com/jimsihk/alpine-php-nginx
 
 * Built on the lightweight and secure Alpine Linux distribution
-* Very small Docker image size (+/-30MB)
+* Lightweight multi-architecture image; see the registry image-size badge for current per-platform sizes
 * Multi-arch support: 386, amd64, arm/v7, arm64, ppc64le, s390x
 * Optimized for 100 concurrent users
 * Optimized to only use resources when there's traffic (by using PHP-FPM's ondemand PM)
@@ -84,20 +84,25 @@ Nginx configuration:
 
 PHP configuration:
 
-    docker run -v "`pwd`/php-setting.ini:/etc/php8/conf.d/settings.ini" quay.io/jimsihk/alpine-php-nginx
+    docker run -v "`pwd`/php-setting.ini:/usr/local/etc/php/conf.d/settings.ini" quay.io/jimsihk/alpine-php-nginx
 
 PHP-FPM configuration:
 
-    docker run -v "`pwd`/php-fpm-settings.conf:/etc/php8/php-fpm.d/server.conf" quay.io/jimsihk/alpine-php-nginx
+    docker run -v "`pwd`/php-fpm-settings.conf:/usr/local/etc/php-fpm.d/server.conf" quay.io/jimsihk/alpine-php-nginx
+
+The official PHP image stores PHP INI files in `/usr/local/etc/php` and
+PHP-FPM pool files in `/usr/local/etc/php-fpm.d`. Compatibility symlinks are
+provided for the historical `/etc/php` and `/etc/php8` paths; the historical
+nested `php-fpm.d` path is also retained under those aliases.
 
 _Note; Because `-v` requires an absolute path I've added `pwd` in the example to return the absolute path to the current directory_
 
 Since v8.3.9-1 (83.9.1), you can also extend the image with your own configuration files at any location and optionally appending the paths at environment variable `envsubst_config_list`. The environment variables in these files will be updated at container start. The default list consists of below files:
 ```
 /etc/nginx/nginx.conf
-/etc/php/conf.d/custom.ini
-/etc/php/conf.d/custom-opcache-jit.ini
-/etc/php/php-fpm.d/www.conf
+/usr/local/etc/php/conf.d/custom.ini
+/usr/local/etc/php/conf.d/custom-opcache-jit.ini
+/usr/local/etc/php-fpm.d/www.conf
 ```
 
 ## Environment variables

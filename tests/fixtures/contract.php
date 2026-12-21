@@ -1,5 +1,17 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
+function php_fpm_master_process_count(): int {
+    $count = 0;
+    foreach (glob('/proc/[0-9]*') ?: [] as $processPath) {
+        $comm = @file_get_contents($processPath . '/comm');
+        if ($comm === false || trim($comm) !== 'php-fpm') continue;
+        $status = @file_get_contents($processPath . '/status');
+        if ($status === false || !preg_match('/^PPid:\s+(\d+)/m', $status, $matches)) continue;
+        $parentComm = @file_get_contents('/proc/' . $matches[1] . '/comm');
+        if ($parentComm !== false && trim($parentComm) === 'runsv') $count++;
+    }
+    return $count;
+}
 function process_uid(): ?int {
     $status = @file_get_contents('/proc/self/status');
     if ($status === false || !preg_match('/^Uid:\s+(\d+)/m', $status, $matches)) return null;
@@ -82,6 +94,7 @@ if ($check === 'runtime') {
             '/var/log/nginx' => is_writable('/var/log/nginx'),
             '/var/lib/nginx' => is_writable('/var/lib/nginx'),
         ]),
+        'fpm_master_count' => php_fpm_master_process_count(),
         'processes' => shell_exec('ps 2>&1') ?: '',
         'fpm_ping' => local_http('/fpm-ping'),
         'fpm_status' => local_http('/fpm-status?json'),

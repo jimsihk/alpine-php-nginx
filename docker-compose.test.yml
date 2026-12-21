@@ -26,6 +26,7 @@ services:
       TEST_IMAGE_NAME: ${TEST_IMAGE_NAME:-jimsihk/alpine-php-nginx:dev}
       TEST_COMMIT_SHA: ${TEST_COMMIT_SHA:-published-dev-tag}
       EXPECTED_PHP_VERSION: ${EXPECTED_PHP_VERSION:-8.4}
+      EXPECTED_PHP_PACKAGING: ${EXPECTED_PHP_PACKAGING:-official}
       EXPECTED_TIMEZONE: Asia/Tokyo
       EXPECTED_MEMORY_LIMIT: 96M
       EXPECTED_FPM_ENV: visible-to-fpm

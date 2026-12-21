@@ -46,28 +46,14 @@
       "groupSlug": "all-non-major-alpine-packages"
     },
     {
+      "description": "Group official PHP base image updates separately",
+      "matchDatasources": [
+        "docker"
+      ],
       "matchPackageNames": [
-        "alpine",
-        "ghcr.io/erseco/alpine-php-webserver"
+        "php"
       ],
-      "matchUpdateTypes": [
-        "patch"
-      ],
-      "matchCurrentVersion": "!/^0/",
-      "automerge": true,
-      "automergeType": "pr",
-      "platformAutomerge": true
-    },
-    {
-      "matchPackageNames": [
-        "alpine",
-        "ghcr.io/erseco/alpine-php-webserver"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "major"
-      ],
-      "enabled": false
+      "groupName": "official PHP base image"
     }
   ],
   "customManagers": [
@@ -77,7 +63,7 @@
         "/^Dockerfile$/"
       ],
       "matchStrings": [
-        "\\# renovate: datasource=(?<datasource>.*?) depName=(?<depName>.*?)( versioning=(?<versioning>.*?))\\s(ENV|ARG) .*?_VERSION=\\\"=(?<currentValue>.*)\\\"\\s"
+        "\\# renovate: datasource=(?<datasource>.*?) depName=(?<depName>.*?)( versioning=(?<versioning>.*?))?\\s(ENV|ARG) .*?_VERSION=\\\"=?(?<currentValue>.*)\\\"\\s"
       ],
       "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}"
     }

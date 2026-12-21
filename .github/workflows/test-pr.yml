@@ -41,6 +41,7 @@ jobs:
             platform: linux/arm64
             qemu: false
     runs-on: ${{ matrix.runner }}
+    # Keep the original per-architecture budget; optimize compilation instead of extending it.
     timeout-minutes: 15
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -67,6 +68,9 @@ jobs:
           load: true
           tags: ${{ env.IMAGE_NAME }}:pr-${{ github.sha }}-${{ matrix.id }}
           platforms: ${{ matrix.platform }}
+          # Cache each architecture independently; mode=max retains intermediate Dockerfile layers.
+          cache-from: type=gha,scope=php-nginx-${{ matrix.id }}
+          cache-to: type=gha,mode=max,scope=php-nginx-${{ matrix.id }}
           provenance: false
 
       - name: Run runtime regression suite on PR image (${{ matrix.platform }})

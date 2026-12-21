@@ -43,30 +43,58 @@ printf '\n--- PHP CLI assertions ---\n' | tee -a "$REPORT"
 CLI_VERSION=$(php -r 'echo PHP_VERSION;')
 check_contains 'CLI PHP version' "$CLI_VERSION" "$EXPECTED_PHP_VERSION"
 CLI_MODULES=$(php -m | tr '[:upper:]' '[:lower:]')
-for module in mysqli pgsql openssl curl soap xml fileinfo phar intl dom xmlreader ctype session iconv tokenizer zip simplexml mbstring gd sodium exif apcu memcached redis 'zend opcache'; do
+for module in mysqli pgsql openssl curl soap xml fileinfo phar intl dom xmlreader ctype session iconv tokenizer zip simplexml mbstring gd sodium exif apcu igbinary msgpack memcached redis 'zend opcache'; do
     if printf '%s\n' "$CLI_MODULES" | grep -Fxiq -- "$module"; then pass "CLI extension: $module"; else fail "CLI extension: $module" 'module not loaded'; fi
 done
 check_equal 'CLI runtime user is nobody' "$(id -un)" 'nobody'
-printf '\n--- Explicit Dockerfile APK package assertions ---\n' | tee -a "$REPORT"
-# Keep this manifest aligned with every package named in the Dockerfile apk add command.
-REQUIRED_APK_PACKAGES='php84 php84-fpm php84-opcache php84-pecl-apcu php84-pecl-memcached php84-pecl-redis php84-mysqli php84-pgsql php84-openssl php84-curl php84-soap php84-xml php84-fileinfo php84-phar php84-intl php84-dom php84-xmlreader php84-ctype php84-session php84-iconv php84-tokenizer php84-zip php84-simplexml php84-mbstring php84-gd php84-sodium php84-exif libssl3 nginx runit curl gnu-libiconv'
-printf 'Installed APK package inventory:\n' | tee -a "$REPORT"
+printf '\n--- Runtime APK package assertions ---\n' | tee -a "$REPORT"
+EXPECTED_PHP_PACKAGING=${EXPECTED_PHP_PACKAGING:-apk}
+printf 'PHP packaging mode: %s\nInstalled APK package inventory:\n' "$EXPECTED_PHP_PACKAGING" | tee -a "$REPORT"
 apk info -v | sort | tee -a "$REPORT"
+case "$EXPECTED_PHP_PACKAGING" in
+    apk)
+        # Original Step 0 baseline: PHP and its extensions were installed as APK packages.
+        REQUIRED_APK_PACKAGES='php84 php84-fpm php84-opcache php84-pecl-apcu php84-pecl-memcached php84-pecl-redis php84-mysqli php84-pgsql php84-openssl php84-curl php84-soap php84-xml php84-fileinfo php84-phar php84-intl php84-dom php84-xmlreader php84-ctype php84-session php84-iconv php84-tokenizer php84-zip php84-simplexml php84-mbstring php84-gd php84-sodium php84-exif libssl3 nginx runit curl gnu-libiconv'
+        ;;
+    official)
+        # Migrated image: PHP is compiled into the official PHP base image, not APK-managed.
+        REQUIRED_APK_PACKAGES='libssl3 nginx runit curl gnu-libiconv-libs'
+        if apk info -v | grep -Eq '^php[0-9]+(-|$)'; then
+            fail 'PHP is not installed from APK packages' 'found an APK-managed PHP package'
+        else
+            pass 'PHP is supplied by the official PHP base image'
+        fi
+        ;;
+    *)
+        fail 'PHP packaging mode is valid' "expected apk or official, got '$EXPECTED_PHP_PACKAGING'"
+        REQUIRED_APK_PACKAGES=''
+        ;;
+esac
 for package in $REQUIRED_APK_PACKAGES; do
     if apk info -e "$package" >/dev/null 2>&1; then
         installed=$(apk info -v "$package" | head -n 1)
         pass "APK package installed: $installed"
     else
-        fail "APK package installed: $package" 'explicit Dockerfile package is missing'
+        fail "APK package installed: $package" 'required runtime package is missing'
     fi
 done
-# gettext is used only in the build layer to extract envsubst and must not remain installed.
-for package in .gettext gettext; do
+# Build-only tools and dependency groups must not remain in the runtime image.
+for package in .gettext gettext .build-deps .phpize-deps .phpize-deps-configure; do
     if apk info -e "$package" >/dev/null 2>&1; then fail "Build-only APK package removed: $package" 'package remains in the runtime image'; else pass "Build-only APK package removed: $package"; fi
 done
 for executable in php php-fpm nginx runsvdir curl envsubst; do
     if command -v "$executable" >/dev/null 2>&1; then pass "Runtime executable available: $executable"; else fail "Runtime executable available: $executable" 'command not found'; fi
 done
+# Verify the official PHP image uses GNU libiconv. The exact //TRANSLIT
+# spelling is implementation-dependent, so assert that it succeeds and returns
+# ASCII rather than requiring one particular approximation (for example, "caf'e").
+ICONV_IMPL=$(php -r 'echo ICONV_IMPL;')
+check_equal 'PHP iconv implementation is GNU libiconv' "$ICONV_IMPL" 'libiconv'
+if php -r '$value = iconv("UTF-8", "ASCII//TRANSLIT", "café"); exit($value !== false && preg_match("/^[\\x20-\\x7E]+$/D", $value) === 1 ? 0 : 1);'; then
+    pass 'PHP iconv ASCII transliteration works'
+else
+    fail 'PHP iconv ASCII transliteration works' 'conversion failed or produced non-ASCII output'
+fi
 printf '\n--- HTTP and FPM assertions ---\n' | tee -a "$REPORT"
 HTTP_HEADERS=/tmp/contract-headers.txt
 HTTP_BODY=/tmp/contract-body.txt
@@ -124,7 +152,7 @@ FPM_VERSION=$(json_value "$HTTP_BODY" '$d["php_version"]')
 check_contains 'FPM PHP version' "$FPM_VERSION" "$EXPECTED_PHP_VERSION"
 check_equal 'FPM SAPI' "$(json_value "$HTTP_BODY" '$d["sapi"]')" 'fpm-fcgi'
 FPM_MODULES=$(json_value "$HTTP_BODY" '$d["extensions"]' | tr '[:upper:]' '[:lower:]')
-for module in mysqli pgsql openssl curl soap xml fileinfo phar intl dom xmlreader ctype session iconv tokenizer zip simplexml mbstring gd sodium exif apcu memcached redis 'zend opcache'; do
+for module in mysqli pgsql openssl curl soap xml fileinfo phar intl dom xmlreader ctype session iconv tokenizer zip simplexml mbstring gd sodium exif apcu igbinary msgpack memcached redis 'zend opcache'; do
     check_contains "FPM extension: $module" "$FPM_MODULES" "\"$module\""
 done
 check_equal 'FPM timezone substitution' "$(json_value "$HTTP_BODY" '$d["ini"]["date.timezone"]')" "$EXPECTED_TIMEZONE"
@@ -169,6 +197,8 @@ FPM_PROCESSES=$(json_value "$HTTP_BODY" '$d["processes"]')
 check_contains 'runit supervises services' "$FPM_PROCESSES" 'runsvdir'
 check_contains 'NGINX process is running' "$FPM_PROCESSES" 'nginx'
 check_contains 'PHP-FPM process is running' "$FPM_PROCESSES" 'php-fpm'
+FPM_MASTER_COUNT=$(json_value "$HTTP_BODY" '$d["fpm_master_count"]')
+check_equal 'Only one PHP-FPM master process runs' "$FPM_MASTER_COUNT" '1'
 check_contains 'NGINX and PHP-FPM run as nobody' "$FPM_PROCESSES" 'nobody'
 for directory in /run /tmp /var/log/nginx /var/lib/nginx; do
     check_equal "Runtime directory writable: $directory" "$(json_value "$HTTP_BODY" "\$d[\"writable_directories\"][\"$directory\"]")" 'true'
@@ -178,7 +208,7 @@ check_equal 'envsubst substitutes custom router without expanding NGINX variable
 printf '\n--- FPM configuration contract ---\n' | tee -a "$REPORT"
 FPM_CONFIG=/etc/php/php-fpm.d/www.conf
 if [ -r "$FPM_CONFIG" ]; then
-    for expected in 'listen = /run/php-fpm.sock' 'pm = ondemand' 'pm.max_children = 100' 'pm.process_idle_timeout = 10s' 'pm.max_requests = 1000' 'clear_env = no' 'catch_workers_output = yes' 'decorate_workers_output = no' 'ping.path = /fpm-ping' 'pm.status_path = /fpm-status'; do
+    for expected in 'user = nobody' 'group = nobody' 'listen = /run/php-fpm.sock' 'pm = ondemand' 'pm.max_children = 100' 'pm.process_idle_timeout = 10s' 'pm.max_requests = 1000' 'clear_env = no' 'catch_workers_output = yes' 'decorate_workers_output = no' 'ping.path = /fpm-ping' 'pm.status_path = /fpm-status'; do
         if grep -Fq "$expected" "$FPM_CONFIG"; then pass "FPM config: $expected"; else fail "FPM config: $expected" 'setting missing or changed'; fi
     done
 else
