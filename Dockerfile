@@ -91,6 +91,9 @@ RUN set -eux; \
         if [ -n "$missing_core" ]; then \
             docker-php-ext-install -j"$(nproc)" $missing_core; \
         fi; \
+        # PECL invokes make without a parallel job count by default. Honour the \
+        # runner CPU count so PECL builds do not serialize on QEMU targets. \
+        export MAKEFLAGS="-j$(nproc)"; \
         for extension in $missing_pecl; do \
             case "$extension" in \
                 apcu) version="$PHP_PECL_APCU_VERSION" ;; \
