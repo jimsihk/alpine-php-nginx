@@ -2,7 +2,7 @@ name: Build and test PR
 
 on:
   pull_request:
-    branches: ["php8.3"]
+    branches: ["dev", "php*"]
     paths-ignore:
       - README.md
       - LICENSE
