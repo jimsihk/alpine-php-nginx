@@ -83,7 +83,7 @@ RUN apk --no-cache add \
     && mv /usr/bin/envsubst /tmp/ \
     && runDeps="$( \
         scanelf --needed --nobanner /tmp/envsubst \
-            | awk '{ gsub(/,/, "\\nso:", $2); print "so:" $2 }' \
+            | awk '{ gsub(/,/, "\nso:", $2); print "so:" $2 }' \
             | sort -u \
             | xargs -r apk info --installed \
             | sort -u \
