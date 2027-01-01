@@ -1,0 +1,54 @@
+name: Refresh Renovate Dashboard
+
+on:
+  workflow_call:
+    inputs:
+      issue-number:
+        description: Renovate dashboard issue number containing the manual-job checkbox.
+        required: true
+        type: string
+    secrets:
+      github-token:
+        description: Token with permission to read and update the dashboard issue.
+        required: true
+
+permissions:
+  issues: write
+
+jobs:
+  refresh-renovate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Refresh Renovate manual-job checkbox
+        env:
+          GH_TOKEN: ${{ secrets.github-token }}
+          ISSUE_NUMBER: ${{ inputs.issue-number }}
+        run: |
+          if [[ ! "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::The Renovate dashboard issue number must be a positive integer."
+            exit 1
+          fi
+
+          ISSUE_ENDPOINT="repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}"
+          ISSUE_BODY_FILE="${RUNNER_TEMP}/renovate-issue-body.md"
+
+          gh api "$ISSUE_ENDPOINT" --jq '.body // ""' > "$ISSUE_BODY_FILE"
+
+          if grep -Fq -- '- [x] <!-- manual job -->' "$ISSUE_BODY_FILE"; then
+            echo "Renovate manual job is already checked; no update is needed."
+          elif grep -Fq -- '- [ ] <!-- manual job -->' "$ISSUE_BODY_FILE"; then
+            sed -i 's/- \[ \] <!-- manual job -->/- [x] <!-- manual job -->/' "$ISSUE_BODY_FILE"
+            jq -Rs '{body: .}' "$ISSUE_BODY_FILE" |
+              gh api --silent --method PATCH "$ISSUE_ENDPOINT" --input -
+            echo "Renovate manual job checkbox checked."
+          else
+            echo "::error::The expected Renovate manual-job checkbox was not found in issue #${ISSUE_NUMBER}."
+            exit 1
+          fi
