@@ -3,7 +3,7 @@ name: Build and push docker image
 on:
   push:
     tags: ['*']
-    branches: ["dev", "php*"]
+    branches: ["dev"]
     paths-ignore:
       - README.md
       - LICENSE
@@ -38,9 +38,10 @@ jobs:
           images: |
             ${{ env.IMAGE_NAME }}
             quay.io/${{ env.IMAGE_NAME }}
+          flavor: |
+            latest=false
           tags: |
             type=ref,event=tag
-            type=ref,event=branch
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
